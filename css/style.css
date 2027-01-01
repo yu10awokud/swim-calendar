@@ -200,19 +200,29 @@ a.primary-btn { text-decoration: none; display: inline-block; }
 }
 .pass-error { min-height: 1.4em; margin: 6px 0 0; font-size: 12px; color: var(--sun); }
 
+/* スマホ：幅536pxの画面を縮めた比率で表示する。1マスがほぼ正方形になり、文字の折り返しも減る。
+   --u は「536px幅のときの1px」にあたる長さ。 */
 @media (max-width: 560px) {
-  #app { padding: 6px; }
-  .cal-titlebar .mnum { font-size: 34px; }
-  .cal-titlebar .mname, .cal-titlebar .year { font-size: 22px; }
-  .weekdays > div { font-size: 12px; padding: 6px 0; }
-  .day { min-height: 72px; }
-  .day-num { font-size: 12px; top: 2px; left: 4px; }
-  .day-note { font-size: 9px; top: 2px; right: 4px; }
-  .cb-place { font-size: 12px; }
-  .cb-title { font-size: 12px; }
-  .cb-time { font-size: 9px; }
+  :root { --u: calc(100vw / 536); }
+  #app { padding: calc(6 * var(--u)); }
+  .cal-header { padding: calc(8 * var(--u)) calc(2 * var(--u)) calc(12 * var(--u)); }
+  .cal-toolbar { gap: calc(8 * var(--u)); margin-bottom: calc(6 * var(--u)); }
+  .cal-toolbar .nav-btn { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: calc(9 * var(--u)); font-size: calc(20 * var(--u)); padding: 0; }
+  .cal-toolbar .ghost-btn { border-radius: calc(9 * var(--u)); padding: calc(7 * var(--u)) calc(13 * var(--u)); font-size: calc(14 * var(--u)); }
+  .cal-titlebar { gap: calc(12 * var(--u)); }
+  .cal-titlebar .mnum { font-size: calc(34 * var(--u)); }
+  .cal-titlebar .mname, .cal-titlebar .year { font-size: calc(22 * var(--u)); }
+  .weekdays > div { font-size: calc(12 * var(--u)); padding: calc(6 * var(--u)) 0; }
+  .day { min-height: calc(72 * var(--u)); }
+  .day-num { font-size: calc(12 * var(--u)); top: calc(2 * var(--u)); left: calc(4 * var(--u)); }
+  .day-note { font-size: calc(9 * var(--u)); top: calc(2 * var(--u)); right: calc(4 * var(--u)); }
+  .cb-place, .cb-title { font-size: calc(12 * var(--u)); }
+  .cb-time { font-size: calc(9 * var(--u)); margin-top: calc(6 * var(--u)); }
 
-  .cell-body { position: static; inset: auto; padding: 20px 3px 6px; justify-content: flex-start; }
+  .cell-body { position: static; inset: auto; padding: calc(20 * var(--u)) calc(3 * var(--u)) calc(6 * var(--u)); justify-content: flex-start; }
+  .day.multi { padding-top: calc(20 * var(--u)); }
+  .day.multi .fill-block { min-height: calc(40 * var(--u)); }
+  .day.multi .cell-body { padding: calc(4 * var(--u)); }
   .two-col { flex-direction: column; }
 }
 
