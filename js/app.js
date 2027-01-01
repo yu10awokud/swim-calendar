@@ -15,12 +15,13 @@ const state = {
   year: 0,
   month: 0,
   schedules: [],
+  later: [],             // 今月の活動予定が残っていないときだけ読み込む、来月の予定
   holidays: HOLIDAYS,
   view: 'home',          // 'home' / 'blog' / 'edit'
   sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master'
   blogTab: 'list',       // ブログ画面の中の画面：'list'（担当一覧）/ 'records'（担当実績）
   posts: null,           // ブログに記事がある練習日。読み込む前は null、読み込めなかったら false
-  selected: '',          // 詳細を表示している日
+  selected: '',          // 押して選んだ日。選んでいなければ空で、次の活動予定を表示する
   isEditor: false,       // この端末でパスワードを入力済みか
   editing: null,
   editRev: null          // 編集を始めた時点の予定の版
@@ -55,6 +56,7 @@ function applyData(year, month, data) {
   state.year = year;
   state.month = month;
   state.schedules = data.schedules;
+  state.later = data.later || [];
   render();
 }
 
@@ -70,6 +72,10 @@ async function load(year, month, quiet) {
   if (!quiet) showLoading(true);
   try {
     const data = await store.loadMonth(year, month);
+    if (isThisMonth(year, month) && !isInMonth(nextActivity(data.schedules), year, month)) {
+      const next = new Date(year, month, 1);
+      data.later = (await store.loadMonth(next.getFullYear(), next.getMonth() + 1)).schedules;
+    }
     if (seq !== loadSeq) return false; // 読み込み中に別の月へ移動した
     applyData(year, month, data);
     saveCache(year, month, data);
@@ -126,6 +132,19 @@ function occursOn(s, dateStr) {
 
 function schedulesOnDate(dateStr) {
   return state.schedules.filter(s => occursOn(s, dateStr));
+}
+
+function isInMonth(dateStr, year, month) { return dateStr.startsWith(year + '-' + pad(month)); }
+
+function isThisMonth(year, month) { return isInMonth(ymd(new Date()), year, month); }
+
+function isActivity(s) { return !(s.type === 'practice' && isOff(s.place)); }
+
+/** 今日以降で、オフを除いて最初に予定がある日。なければ空 */
+function nextActivity(schedules) {
+  const today = ymd(new Date());
+  return schedules.filter(s => isActivity(s) && (s.endDate || s.startDate) >= today)
+    .map(s => s.startDate < today ? today : s.startDate).sort()[0] || '';
 }
 
 function isMultiDay(s) {
@@ -193,14 +212,7 @@ function render() {
   const cal = document.getElementById('calendar');
   cal.innerHTML = '';
   const cells = buildMonthCells();
-  const today = ymd(new Date());
-
-  // 表示中の月の日が選ばれていなければ、今日以降で最初に予定がある日を選ぶ
-  if (!cells.some(c => c.inMonth && c.date === state.selected)) {
-    const next = cells.find(c => c.inMonth && c.date >= today && c.blocks.length);
-    const hasToday = cells.some(c => c.inMonth && c.date === today);
-    state.selected = hasToday ? (next ? next.date : today) : '';
-  }
+  if (!cells.some(c => c.inMonth && c.date === state.selected)) state.selected = '';
 
   for (let w = 0; w < 6; w++) {
     const weekEl = document.createElement('div');
@@ -263,7 +275,7 @@ function render() {
   if (canEdit()) renderEditor(state.sub);
 }
 
-// ===== 選んだ日の詳細 =====
+// ===== 次の活動予定・選んだ日の詳細 =====
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -294,28 +306,38 @@ function renderDetail(cells) {
   });
   const box = document.getElementById('detail');
   box.innerHTML = '';
-  const cell = cells.find(c => c.date === state.selected);
-  if (!cell) {
-    return;
+  let date = state.selected;
+  let items;
+  if (date) {
+    items = cells.find(c => c.date === date).blocks.map(b => b.s || b.sched);
+  } else {
+    if (!isThisMonth(state.year, state.month)) return;
+    // 月をまたぐ予定は、今月と来月の両方に入っている
+    const all = [...new Map(state.schedules.concat(state.later).map(s => [s.id, s])).values()];
+    date = nextActivity(all);
+    if (!date) return;
+    items = all.filter(s => isActivity(s) && occursOn(s, date));
+    box.appendChild(make('h2', '', '次の活動予定'));
   }
 
   const head = make('div', 'detail-head');
-  head.appendChild(make('h2', '', dateLabel(cell.date)));
-  if (cell.holiday) head.appendChild(make('span', 'detail-holiday', cell.holiday));
+  head.appendChild(make('h2', '', dateLabel(date)));
+  const holiday = state.holidays[date];
+  if (holiday) head.appendChild(make('span', 'detail-holiday', holiday));
   box.appendChild(head);
 
-  if (!cell.blocks.length) box.appendChild(make('p', 'detail-empty', '予定はありません。'));
-  cell.blocks.forEach(b => box.appendChild(buildDetailCard(b.s || b.sched, cell.date)));
+  if (!items.length) box.appendChild(make('p', 'detail-empty', '予定はありません。'));
+  items.forEach(s => box.appendChild(buildDetailCard(s)));
 
   if (canEdit()) {
     const add = make('button', 'ghost-btn detail-add', '＋ この日に予定を追加');
     add.type = 'button';
-    add.addEventListener('click', () => openModalForAdd(cell.date));
+    add.addEventListener('click', () => openModalForAdd(date));
     box.appendChild(add);
   }
 }
 
-function buildDetailCard(s, dateStr) {
+function buildDetailCard(s) {
   const card = make('article', 'detail-card');
   const practice = s.type === 'practice';
   const head = make('div', 'detail-title');
@@ -1119,6 +1141,7 @@ function changeMonth(delta) {
 }
 
 function goToday() {
+  state.selected = '';
   const now = new Date();
   load(now.getFullYear(), now.getMonth() + 1);
 }

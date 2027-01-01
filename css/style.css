@@ -175,14 +175,14 @@ a.primary-btn { text-decoration: none; display: inline-block; }
 /* 選んでいる日 */
 .day { -webkit-tap-highlight-color: transparent; }
 .day.other-month { cursor: pointer; }
-.day.selected { box-shadow: inset 0 0 0 2px var(--accent); }
+.day.selected { box-shadow: inset 0 0 0 1px var(--accent); }
 .day.selected .cell-body, .day.selected .fill-block { z-index: 0; }
 .day:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-/* 選んだ日の詳細 */
+/* 次の活動予定・選んだ日の詳細 */
 .detail { margin-top: 14px; }
 .detail-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-.detail-head h2, .blog-view h2 { margin: 0; font-size: 17px; }
+.detail h2, .blog-view h2 { margin: 0; font-size: 17px; }
 .detail-holiday { color: var(--sun); font-size: 13px; }
 .detail-empty { margin: 4px 0 10px; color: var(--muted); font-size: 14px; }
 .detail-card { margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
