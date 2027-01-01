@@ -6,7 +6,7 @@ import { gridRange, parseYmd, viewMonths } from './dates.js';
 const DEFAULT_COLOR = '#4f86ff';
 const TIMEOUT_MS = 15000;
 
-// 閲覧用と編集用で接続を分ける。合言葉が無効になっても、閲覧には影響しない。
+// 閲覧用と編集用で接続を分ける。パスワードが無効になっても、閲覧には影響しない。
 const readDb = fb.getFirestore(fb.initializeApp(FIREBASE_CONFIG, 'reader'));
 const editorApp = fb.initializeApp(FIREBASE_CONFIG, 'editor');
 const auth = fb.initializeAuth(editorApp, {
@@ -33,7 +33,7 @@ function withTimeout(promise) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
-// ===== 合言葉 =====
+// ===== パスワード =====
 
 export async function isEditor() {
   await auth.authStateReady();

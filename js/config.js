@@ -8,7 +8,7 @@ export const FIREBASE_CONFIG = {
   appId: '1:868330139328:web:b7abd69ae49b7435244725'
 };
 
-// 編集用アカウントを区別するための架空のアドレス。合言葉（パスワード）はここに書かないこと。
+// 編集用アカウントを区別するための架空のアドレス。パスワードはここに書かないこと。
 export const EDITOR_EMAIL = 'swim-editor@example.com';
 
 // 部のブログのURL。空のあいだは「ブログを見る」ボタンを表示しない。

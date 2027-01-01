@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// 閲覧は誰でもできる。追加・編集・削除は、合言葉でログインした編集用アカウントだけができる。
+// 閲覧は誰でもできる。追加・編集・削除は、パスワードでログインした編集用アカウントだけができる。
 service cloud.firestore {
   match /databases/{database}/documents {
 

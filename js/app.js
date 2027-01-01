@@ -19,7 +19,7 @@ const state = {
   holidays: HOLIDAYS,
   view: 'home',          // 'home' / 'blog' / 'edit'
   selected: '',          // 詳細を表示している日
-  isEditor: false,       // この端末で合言葉を入力済みか
+  isEditor: false,       // この端末でパスワードを入力済みか
   editing: null,
   editMaster: null,
   editDate: null,
@@ -229,7 +229,6 @@ function render() {
       if (cell.dow === 6) dayEl.classList.add('sat');
       if (cell.holiday) dayEl.classList.add('holiday');
       if (!cell.inMonth) dayEl.classList.add('other-month');
-      if (cell.date === today) dayEl.classList.add('today');
       dayEl.dataset.date = cell.date;
       dayEl.tabIndex = 0;
       dayEl.setAttribute('role', 'button');
@@ -298,13 +297,6 @@ function make(tag, className, text) {
   return el;
 }
 
-function relativeLabel(dateStr) {
-  const days = Math.round((parseYmd(dateStr) - parseYmd(ymd(new Date()))) / 86400000);
-  if (days === 0) return '今日';
-  if (days === 1) return '明日';
-  return days > 1 ? 'あと' + days + '日' : '';
-}
-
 function renderDetail(cells) {
   document.querySelectorAll('.day').forEach(el => {
     el.classList.toggle('selected', el.dataset.date === state.selected);
@@ -319,8 +311,6 @@ function renderDetail(cells) {
 
   const head = make('div', 'detail-head');
   head.appendChild(make('h2', '', dateLabel(cell.date)));
-  const rel = relativeLabel(cell.date);
-  if (rel) head.appendChild(make('span', 'detail-rel', rel));
   if (cell.holiday) head.appendChild(make('span', 'detail-holiday', cell.holiday));
   box.appendChild(head);
 
@@ -328,7 +318,7 @@ function renderDetail(cells) {
   cell.blocks.forEach(b => box.appendChild(buildDetailCard(b.s || b.sched, cell.date)));
 
   if (canEdit()) {
-    const add = make('button', 'primary-btn detail-add', '＋ この日に予定を追加');
+    const add = make('button', 'ghost-btn detail-add', '＋ この日に予定を追加');
     add.type = 'button';
     add.addEventListener('click', () => openModalForAdd(cell.date));
     box.appendChild(add);
@@ -337,12 +327,13 @@ function renderDetail(cells) {
 
 function buildDetailCard(s, dateStr) {
   const card = make('article', 'detail-card');
-  card.style.borderLeftColor = s.color;
   const practice = s.type === 'practice';
-  card.appendChild(make('p', 'detail-kind', practice ? '練習' : 'イベント'));
-  const title = make('h3', '', practice ? (s.place || '練習') : (s.title || '(無題)'));
-  title.style.color = darken(s.color);
-  card.appendChild(title);
+  const head = make('div', 'detail-title');
+  const swatch = make('span', 'swatch');
+  swatch.style.background = s.color;
+  head.appendChild(swatch);
+  head.appendChild(make('h3', '', practice ? (s.place || '練習') : (s.title || '(無題)')));
+  card.appendChild(head);
 
   const rows = [
     ['期間', isMultiDay(s) ? dateLabel(s.startDate) + ' 〜 ' + dateLabel(s.endDate) : ''],
@@ -365,7 +356,7 @@ function buildDetailCard(s, dateStr) {
     const edit = make('button', 'ghost-btn detail-edit', '編集');
     edit.type = 'button';
     edit.addEventListener('click', () => openModalForEdit(s, dateStr));
-    card.appendChild(edit);
+    head.appendChild(edit);
   }
   return card;
 }
@@ -379,7 +370,7 @@ function renderBlog(cells) {
   const box = document.getElementById('blogView');
   box.innerHTML = '';
   if (BLOG_URL) {
-    const link = make('a', 'primary-btn blog-link', 'ブログを見る');
+    const link = make('a', 'primary-btn', 'ブログを確認する');
     link.href = BLOG_URL;
     link.target = '_blank';
     link.rel = 'noopener';
@@ -393,12 +384,11 @@ function renderBlog(cells) {
   cells.filter(c => c.inMonth).forEach(c => {
     c.blocks.filter(b => b.kind === 'practice' && b.s.blogUser).forEach(b => {
       const row = make('li', c.date < today ? 'past' : '');
-      row.style.borderLeftColor = b.color;
       row.appendChild(make('span', 'blog-date', dateLabel(c.date)));
       row.appendChild(make('span', 'blog-name', blogName(b.s)));
       row.appendChild(make('span', 'blog-place', b.s.place));
       if (c.date >= today && !nextFound) {
-        row.appendChild(make('span', 'detail-rel', '次の担当'));
+        row.appendChild(make('span', 'blog-next', '次の担当'));
         nextFound = true;
       }
       list.appendChild(row);
@@ -410,6 +400,8 @@ function renderBlog(cells) {
 
 // ===== 画面の切り替え（下のボタン） =====
 
+let editorKnown = false; // パスワードを入力済みかどうかを調べ終えたか
+
 function canEdit() { return state.view === 'edit' && state.isEditor; }
 
 function showView() {
@@ -418,27 +410,31 @@ function showView() {
   if (view !== state.view) window.scrollTo(0, 0);
   state.view = view;
   document.body.dataset.view = view;
-  document.body.classList.toggle('locked', view === 'edit' && !state.isEditor);
   document.querySelectorAll('.tabs a').forEach(a => {
     if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   if (state.year) renderDetail(buildMonthCells());
+  if (view !== 'edit' && passDone) closePassphrase(false); // 「戻る」で編集画面から離れた
+  if (view === 'edit' && editorKnown && !state.isEditor && !passDone) openEditor();
 }
 
-/** 合言葉を入力済みかどうかを調べて、画面に反映する */
+/** パスワードを入力済みかどうかを調べて、画面に反映する */
 async function refreshEditor() {
   state.isEditor = await store.isEditor();
+  editorKnown = true;
   showView();
 }
 
-async function unlockEditor() {
-  await askPassphrase();
-  await refreshEditor();
+/** 編集画面を開いたときに、パスワードを入力してもらう。キャンセルしたらホームに戻る。 */
+async function openEditor() {
+  if (await askPassphrase()) await refreshEditor();
+  else if (state.view === 'edit') location.hash = 'home';
 }
 
 async function lockEditor() {
   await store.lock();
+  location.hash = 'home';
   await refreshEditor();
 }
 
@@ -867,11 +863,11 @@ function setColor(color) {
   });
 }
 
-// ===== 合言葉と書き込み =====
+// ===== パスワードと書き込み =====
 
-let passDone = null; // 合言葉の入力画面が閉じたときに呼ぶ
+let passDone = null; // パスワードの入力画面が閉じたときに呼ぶ
 
-/** 合言葉を入力してもらう。正しければ true、キャンセルなら false。 */
+/** パスワードを入力してもらう。正しければ true、キャンセルなら false。 */
 function askPassphrase(message) {
   document.getElementById('passInput').value = '';
   document.getElementById('passError').textContent = message || '';
@@ -900,7 +896,7 @@ async function submitPassphrase(e) {
   } catch (err) {
     const wrong = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found',
                    'auth/invalid-login-credentials', 'auth/missing-password'];
-    if (wrong.includes(err.code)) errorEl.textContent = '合言葉が違います。';
+    if (wrong.includes(err.code)) errorEl.textContent = 'パスワードが違います。';
     else if (err.code === 'auth/too-many-requests') errorEl.textContent = '間違いが続いたため、一時的に止められています。しばらく待ってからお試しください。';
     else errorEl.textContent = '確認できませんでした。通信環境を確認して、もう一度お試しください。';
   } finally {
@@ -910,14 +906,14 @@ async function submitPassphrase(e) {
 
 let writing = false;
 
-/** 合言葉を確かめてから書き込み、終わったら予定を読み直す。失敗しても入力内容は残す。 */
+/** パスワードを確かめてから書き込み、終わったら予定を読み直す。失敗しても入力内容は残す。 */
 async function runWrite(label, write) {
   if (writing) return;
   writing = true;
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!(await store.isEditor())) {
-        const message = attempt ? '合言葉が変更されています。新しい合言葉を入力してください。' : '';
+        const message = attempt ? 'パスワードが変更されています。新しいパスワードを入力してください。' : '';
         if (!(await askPassphrase(message))) return;
       }
       showLoading(true);
@@ -938,7 +934,7 @@ async function runWrite(label, write) {
                          'auth/user-not-found', 'auth/user-disabled'].includes(err.code);
         if (expired && attempt === 0) {
           await store.lock();
-          // 合言葉が変わった可能性があるので、もう一度だけ入力してもらう
+          // パスワードが変わった可能性があるので、もう一度だけ入力してもらう
           continue;
         }
         if (err.code === 'timeout') {
@@ -1078,7 +1074,6 @@ function bindEvents() {
   document.getElementById('nextMonth').addEventListener('click', () => changeMonth(1));
   document.getElementById('todayBtn').addEventListener('click', goToday);
   document.getElementById('reloadBtn').addEventListener('click', reload);
-  document.getElementById('unlockBtn').addEventListener('click', unlockEditor);
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
   window.addEventListener('hashchange', showView);
 
@@ -1089,7 +1084,6 @@ function bindEvents() {
   });
 
   document.getElementById('passForm').addEventListener('submit', submitPassphrase);
-  document.getElementById('passCloseBtn').addEventListener('click', () => closePassphrase(false));
   document.getElementById('passCancelBtn').addEventListener('click', () => closePassphrase(false));
 
   document.getElementById('jpgBtn').addEventListener('click', exportJpg);

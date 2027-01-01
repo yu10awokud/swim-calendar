@@ -118,7 +118,7 @@ importBtn.addEventListener('click', async () => {
   } catch (err) {
     console.error(err);
     const auth = String(err.code).startsWith('auth/') && err.code !== 'auth/network-request-failed';
-    result.textContent = auth ? '合言葉が違います。入力し直して、もう一度「取り込む」を押してください。'
+    result.textContent = auth ? 'パスワードが違います。入力し直して、もう一度「取り込む」を押してください。'
       : '取り込みに失敗しました。もう一度「取り込む」を押してください（二重には登録されません）。';
     importBtn.disabled = false;
   }

@@ -24,6 +24,7 @@
         <button id="reloadBtn" class="ghost-btn">更新</button>
 
         <button id="jpgBtn" class="ghost-btn">JPG出力</button>
+        <button id="lockBtn" class="ghost-btn">編集を終了</button>
       </div>
       <div class="cal-titlebar">
         <span class="mnum" id="monthNum">–</span>
@@ -36,17 +37,6 @@
       <span id="errorText"></span>
       <button id="retryBtn" class="ghost-btn">再試行</button>
     </div>
-
-    <div id="editBar" class="edit-bar">
-      <span><b>編集中</b>　日付を押して、予定を追加・変更します</span>
-      <button type="button" id="lockBtn" class="ghost-btn">終了</button>
-    </div>
-
-    <section id="lockView" class="lock-view">
-      <h2>編集者用の画面です</h2>
-      <p>予定の追加・変更には、編集用の合言葉が必要です。</p>
-      <button type="button" id="unlockBtn" class="primary-btn">合言葉を入力する</button>
-    </section>
 
     <section id="blogView" class="blog-view"></section>
 
@@ -189,15 +179,10 @@
   <div id="passOverlay" class="modal-overlay">
     <form id="passForm" class="modal pass-modal">
       <div class="modal-head">
-        <h3>合言葉を入力してください</h3>
-        <button type="button" id="passCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+        <h3 id="passTitle">パスワードを入力してください</h3>
       </div>
-      <p class="hint">予定の追加・編集・削除に必要です。この端末では次回から省略されます。</p>
-      <div class="field">
-        <label for="passInput">合言葉</label>
-        <input type="password" id="passInput" autocomplete="current-password" required>
-        <p id="passError" class="pass-error" role="alert"></p>
-      </div>
+      <input type="password" id="passInput" aria-labelledby="passTitle" autocomplete="current-password" required>
+      <p id="passError" class="pass-error" role="alert"></p>
       <div class="modal-footer">
         <span class="spacer"></span>
         <button type="button" id="passCancelBtn" class="ghost-btn">キャンセル</button>
