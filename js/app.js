@@ -14,6 +14,8 @@ const state = {
   overrides: [],
   overrideMap: {},
   holidays: HOLIDAYS,
+  selected: '',          // 詳細を表示している日
+  isEditor: false,       // この端末で合言葉を入力済みか
   editing: null,
   editMaster: null,
   editDate: null,
@@ -196,6 +198,14 @@ function render() {
   const cal = document.getElementById('calendar');
   cal.innerHTML = '';
   const cells = buildMonthCells();
+  const today = ymd(new Date());
+
+  // 表示中の月の日が選ばれていなければ、今日以降で最初に予定がある日を選ぶ
+  if (!cells.some(c => c.inMonth && c.date === state.selected)) {
+    const next = cells.find(c => c.inMonth && c.date >= today && c.blocks.length);
+    const hasToday = cells.some(c => c.inMonth && c.date === today);
+    state.selected = hasToday ? (next ? next.date : today) : '';
+  }
 
   for (let w = 0; w < 6; w++) {
     const weekEl = document.createElement('div');
@@ -205,7 +215,6 @@ function render() {
 
     for (let c = 0; c < 7; c++) {
       const cell = cells[w * 7 + c];
-      const dStr = cell.date;
       const blocks = cell.blocks;
 
       const dayEl = document.createElement('div');
@@ -214,24 +223,20 @@ function render() {
       if (cell.dow === 6) dayEl.classList.add('sat');
       if (cell.holiday) dayEl.classList.add('holiday');
       if (!cell.inMonth) dayEl.classList.add('other-month');
+      if (cell.date === today) dayEl.classList.add('today');
+      dayEl.dataset.date = cell.date;
+      dayEl.tabIndex = 0;
+      dayEl.setAttribute('role', 'button');
+      const pick = function () { selectDay(cell.date); };
+      dayEl.addEventListener('click', pick);
+      dayEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+      });
 
       const num = document.createElement('div');
       num.className = 'day-num';
       num.textContent = cell.dayNum;
       dayEl.appendChild(num);
-
-      if (!cell.inMonth) {
-        if (blocks.length) {
-          const b = blocks[0];
-          dayEl.classList.add('filled');
-          dayEl.style.background = hexToRgba(b.color, 0.16);
-          dayEl.appendChild(buildCellBody(b));
-          dayEl.addEventListener('click', function () { openModalForEdit(b.s || b.sched, dStr); });
-        }
-        grid.appendChild(dayEl);
-        continue;
-      }
-      dayEl.dataset.date = dStr;
 
       if (cell.note) {
         const note = document.createElement('div');
@@ -241,38 +246,136 @@ function render() {
       }
 
       if (blocks.length === 1) {
-
-        const b = blocks[0];
         dayEl.classList.add('filled');
-        dayEl.style.background = hexToRgba(b.color, 0.16);
-        dayEl.appendChild(buildCellBody(b));
-        dayEl.addEventListener('click', function () { openModalForEdit(b.s || b.sched, dStr); });
+        dayEl.style.background = hexToRgba(blocks[0].color, 0.16);
+        dayEl.appendChild(buildCellBody(blocks[0]));
       } else if (blocks.length > 1) {
-
         dayEl.classList.add('multi');
         blocks.forEach(b => {
           const sub = document.createElement('div');
           sub.className = 'fill-block';
           sub.style.background = hexToRgba(b.color, 0.16);
           sub.appendChild(buildCellBody(b));
-          sub.addEventListener('click', function (e) { e.stopPropagation(); openModalForEdit(b.s || b.sched, dStr); });
           dayEl.appendChild(sub);
         });
-        dayEl.addEventListener('click', function (e) {
-          if (e.target.closest('.fill-block')) return;
-          openModalForAdd(dStr);
-        });
-      } else {
-
-        dayEl.addEventListener('click', function () { openModalForAdd(dStr); });
       }
-
       grid.appendChild(dayEl);
     }
     weekEl.appendChild(grid);
     cal.appendChild(weekEl);
   }
+  renderDetail(cells);
 }
+
+// ===== 選んだ日の詳細 =====
+
+const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+
+function dateLabel(dateStr) {
+  const d = parseYmd(dateStr);
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + DOW[d.getDay()] + '）';
+}
+
+/** 日付を選ぶ。前後の月の日なら、その月へ移動する。 */
+async function selectDay(dateStr) {
+  state.selected = dateStr;
+  const d = parseYmd(dateStr);
+  if (d.getMonth() + 1 !== state.month) await load(d.getFullYear(), d.getMonth() + 1);
+  else renderDetail(buildMonthCells());
+}
+
+function make(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text) el.textContent = text;
+  return el;
+}
+
+function relativeLabel(dateStr) {
+  const days = Math.round((parseYmd(dateStr) - parseYmd(ymd(new Date()))) / 86400000);
+  if (days === 0) return '今日';
+  if (days === 1) return '明日';
+  return days > 1 ? 'あと' + days + '日' : '';
+}
+
+function renderDetail(cells) {
+  document.querySelectorAll('.day').forEach(el => {
+    el.classList.toggle('selected', el.dataset.date === state.selected);
+  });
+  const box = document.getElementById('detail');
+  box.innerHTML = '';
+  const cell = cells.find(c => c.date === state.selected);
+  if (!cell) {
+    box.appendChild(make('p', 'detail-empty', '日付を押すと、くわしい予定が表示されます。'));
+    return;
+  }
+
+  const head = make('div', 'detail-head');
+  head.appendChild(make('h2', '', dateLabel(cell.date)));
+  const rel = relativeLabel(cell.date);
+  if (rel) head.appendChild(make('span', 'detail-rel', rel));
+  if (cell.holiday) head.appendChild(make('span', 'detail-holiday', cell.holiday));
+  box.appendChild(head);
+
+  if (!cell.blocks.length) box.appendChild(make('p', 'detail-empty', '予定はありません。'));
+  cell.blocks.forEach(b => box.appendChild(buildDetailCard(b.s || b.sched, cell.date)));
+
+  if (state.isEditor) {
+    const add = make('button', 'ghost-btn', '＋ この日に予定を追加');
+    add.type = 'button';
+    add.addEventListener('click', () => openModalForAdd(cell.date));
+    box.appendChild(add);
+  }
+}
+
+function buildDetailCard(s, dateStr) {
+  const card = make('article', 'detail-card');
+  card.style.borderLeftColor = s.color;
+  const practice = s.type === 'practice';
+  card.appendChild(make('p', 'detail-kind', practice ? '練習' : 'イベント'));
+  const title = make('h3', '', practice ? (s.place || '練習') : (s.title || '(無題)'));
+  title.style.color = darken(s.color);
+  card.appendChild(title);
+
+  const rows = [
+    ['期間', isMultiDay(s) ? dateLabel(s.startDate) + ' 〜 ' + dateLabel(s.endDate) : ''],
+    ['場所', practice ? '' : s.place],
+    ['時間', s.time],
+    ['コース', s.lanes],
+    ['集合', s.meeting],
+    ['ブログ', (s.blogUser || '').replace(/^Ⓑ\s*/, '')],
+    ['備考', s.note]
+  ];
+  const list = make('dl', 'detail-rows');
+  rows.forEach(([label, value]) => {
+    if (!value) return;
+    list.appendChild(make('dt', '', label));
+    list.appendChild(make('dd', '', value));
+  });
+  if (list.children.length) card.appendChild(list);
+
+  if (state.isEditor) {
+    const edit = make('button', 'ghost-btn detail-edit', '編集');
+    edit.type = 'button';
+    edit.addEventListener('click', () => openModalForEdit(s, dateStr));
+    card.appendChild(edit);
+  }
+  return card;
+}
+
+/** 合言葉を入力済みの端末だけに、編集用のボタンを出す */
+async function refreshEditor() {
+  state.isEditor = await store.isEditor();
+  document.getElementById('editorBtn').textContent = state.isEditor ? '編集を終了する' : '編集者の方はこちら';
+  if (state.year) renderDetail(buildMonthCells());
+}
+
+async function toggleEditor() {
+  if (await store.isEditor()) await store.lock();
+  else await askPassphrase();
+  await refreshEditor();
+}
+
 
 function buildCellBody(b) {
   const body = document.createElement('div');
@@ -914,6 +1017,7 @@ function bindEvents() {
   document.getElementById('nextMonth').addEventListener('click', () => changeMonth(1));
   document.getElementById('todayBtn').addEventListener('click', goToday);
   document.getElementById('reloadBtn').addEventListener('click', reload);
+  document.getElementById('editorBtn').addEventListener('click', toggleEditor);
 
   // 別の画面から戻ってきたときは、自動で最新にする（編集中は除く）
   document.addEventListener('visibilitychange', function () {
@@ -958,3 +1062,4 @@ function bindEvents() {
 initColorPresets();
 bindEvents();
 goToday();
+refreshEditor();
