@@ -10,3 +10,6 @@ export const FIREBASE_CONFIG = {
 
 // 編集用アカウントを区別するための架空のアドレス。合言葉（パスワード）はここに書かないこと。
 export const EDITOR_EMAIL = 'swim-editor@example.com';
+
+// 部のブログのURL。空のあいだは「ブログを見る」ボタンを表示しない。
+export const BLOG_URL = '';

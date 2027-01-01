@@ -123,14 +123,6 @@ body {
   cursor: pointer; color: var(--muted);
 }
 
-.existing-list { margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
-.existing-item {
-  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
-  border: 1px solid var(--line); border-radius: 9px; cursor: pointer; font-size: 13px;
-}
-.existing-item:hover { background: #f5f7fb; }
-.existing-swatch { width: 12px; height: 12px; border-radius: 3px; flex: 0 0 auto; }
-
 .form { margin-top: 6px; }
 .field { margin-bottom: 12px; }
 .field > label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
@@ -161,7 +153,8 @@ body {
 .preset.selected { border-color: #26303d; box-shadow: 0 0 0 2px #fff inset; }
 #fColor { width: 40px; height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0; background: #fff; }
 
-.modal-footer { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.modal-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.modal-footer button, .modal-footer a { white-space: nowrap; }
 .modal-footer .spacer { flex: 1; }
 
 .export-modal { max-width: 820px; }
@@ -173,7 +166,7 @@ body {
 a.primary-btn { text-decoration: none; display: inline-block; }
 
 .loading {
-  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: calc(86px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   background: rgba(15,23,42,.85); color: #fff; padding: 8px 16px;
   border-radius: 20px; font-size: 13px; display: none; z-index: 60;
 }
@@ -211,11 +204,62 @@ a.primary-btn { text-decoration: none; display: inline-block; }
 .detail-rows dt { color: #5d6778; font-size: 13px; line-height: 1.7; }
 .detail-rows dd { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .detail-edit { position: absolute; top: 10px; right: 10px; }
-.page-foot { margin: 22px 0 12px; text-align: center; }
-.text-btn { border: none; background: none; padding: 8px; color: #5d6778; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.detail-add { width: 100%; padding: 11px; font-size: 15px; }
+
+/* 画面の切り替え */
+body { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: flex; background: #fff; border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabs a {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 0 7px; color: #5d6778; font-size: 11px; font-weight: 700; text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabs a[aria-current] { color: #2b5ed6; }
+.tabs a:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+.blog-view, .lock-view, .edit-bar { display: none; }
+[data-view="blog"] .blog-view, .locked .lock-view { display: block; }
+[data-view="blog"] .layout, .locked .layout, .locked .cal-header, .locked .error-bar { display: none; }
+[data-view="blog"] #jpgBtn, [data-view="edit"] #jpgBtn { display: none; }
+
+[data-view="edit"]:not(.locked) .edit-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 10px; padding: 8px 12px; border-radius: 10px;
+  background: #fff6e0; color: #6b4a00; font-size: 13px; line-height: 1.4;
+}
+.edit-bar .ghost-btn { flex: 0 0 auto; }
+
+.lock-view { max-width: 360px; margin: 18vh auto 0; text-align: center; }
+.lock-view h2 { font-size: 19px; margin: 0 0 6px; }
+.lock-view p { margin: 0 0 18px; color: #5d6778; font-size: 14px; }
+.lock-view .primary-btn { padding: 11px 22px; font-size: 15px; }
+
+/* ブログ画面 */
+.blog-view h2 { font-size: 18px; margin: 16px 0 8px; }
+a.blog-link { display: block; text-align: center; padding: 11px; font-size: 15px; }
+.blog-list { list-style: none; margin: 0; padding: 0; }
+.blog-list li {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px;
+  padding: 11px 13px; border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 12px;
+}
+.blog-date { min-width: 7.2em; font-size: 14px; }
+.blog-name { font-size: 16px; font-weight: 700; }
+.blog-place { color: #5d6778; font-size: 13px; }
+.blog-list .past { background: #f6f7f9; }
 
 /* PC：カレンダーの右に詳細を並べる */
 @media (min-width: 960px) {
+  body { padding-bottom: 20px; }
+  .tabs { position: static; max-width: 1280px; margin: 12px auto 0; padding: 0 12px; border: none; gap: 6px; }
+  .tabs a { flex: 0 0 auto; flex-direction: row; gap: 7px; padding: 8px 16px; border-radius: 10px; font-size: 14px; }
+  .tabs a[aria-current] { background: #e9f0ff; }
+  .tabs svg { width: 19px; height: 19px; }
+  .blog-view { max-width: 640px; }
   #app { max-width: 1280px; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
   .detail { margin-top: 0; position: sticky; top: 12px; }
@@ -230,9 +274,6 @@ a.primary-btn { text-decoration: none; display: inline-block; }
 .error-bar.show { display: flex; }
 .error-bar span { flex: 1; }
 .error-bar button { flex: 0 0 auto; }
-
-/* 編集画面の「この日に予定を追加」 */
-.add-same-day { margin: 8px 0 4px; }
 
 /* 合言葉の入力 */
 .pass-modal { max-width: 360px; }
@@ -266,13 +307,15 @@ a.primary-btn { text-decoration: none; display: inline-block; }
   .day.multi .fill-block { min-height: calc(40 * var(--u)); }
   .day.multi .cell-body { padding: calc(4 * var(--u)); }
   .two-col { flex-direction: column; }
+  /* 16px未満だと、iPhoneで入力時に画面が拡大されてしまう */
+  .field input[type="text"], .field input[type="date"], .field textarea { font-size: 16px; }
 }
 
 @media print {
 
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { background: #fff; }
-  .cal-toolbar, .error-bar, .detail, .page-foot { display: none !important; }
+  .cal-toolbar, .error-bar, .detail, .tabs, .edit-bar, .blog-view, .lock-view { display: none !important; }
   .layout { display: block; }
   .day.selected { box-shadow: none; }
   .modal-overlay, .loading { display: none !important; }

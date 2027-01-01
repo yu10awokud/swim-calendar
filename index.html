@@ -2,12 +2,18 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <title>部活カレンダー</title>
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="css/style.css?v=3">
 </head>
-<body>
+<body data-view="home">
+  <nav class="tabs" aria-label="画面の切り替え">
+    <a href="#blog" data-tab="blog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h10l4 4v13H5z"/><path d="M8.5 11h7M8.5 15h7"/></svg><span>ブログ</span></a>
+    <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4.5l8 7"/><path d="M6.5 10v9.5h11V10"/></svg><span>ホーム</span></a>
+    <a href="#edit" data-tab="edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 19.5 1-4.5L16 4.5l3.5 3.5L9 18.5z"/><path d="m13.5 7 3.5 3.5"/></svg><span>編集者用</span></a>
+  </nav>
+
   <div id="app">
 
     <header class="cal-header">
@@ -31,7 +37,20 @@
       <button id="retryBtn" class="ghost-btn">再試行</button>
     </div>
 
-    <div class="layout">
+    <div id="editBar" class="edit-bar">
+      <span><b>編集中</b>　日付を押して、予定を追加・変更します</span>
+      <button type="button" id="lockBtn" class="ghost-btn">終了</button>
+    </div>
+
+    <section id="lockView" class="lock-view">
+      <h2>編集者用の画面です</h2>
+      <p>予定の追加・変更には、編集用の合言葉が必要です。</p>
+      <button type="button" id="unlockBtn" class="primary-btn">合言葉を入力する</button>
+    </section>
+
+    <section id="blogView" class="blog-view"></section>
+
+    <div id="calendarView" class="layout">
     <div class="cal-main">
     <div class="weekdays">
       <div class="wd-sun">日 Sun</div>
@@ -49,9 +68,6 @@
     <section id="detail" class="detail" aria-live="polite"></section>
     </div>
 
-    <footer class="page-foot">
-      <button type="button" id="editorBtn" class="text-btn">編集者の方はこちら</button>
-    </footer>
   </div>
 
   <div id="modalOverlay" class="modal-overlay">
@@ -60,9 +76,6 @@
         <h3 id="modalTitle">予定を追加</h3>
         <button id="modalCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
       </div>
-
-      <button type="button" id="addSameDayBtn" class="ghost-btn add-same-day" style="display:none;">＋ この日に予定を追加</button>
-      <div id="existingList" class="existing-list"></div>
 
       <div class="form">
 
@@ -85,24 +98,34 @@
 
         <div id="eventFields">
           <div class="field">
-            <label>タイトル（例：夏合宿 / 県大会）</label>
+            <label for="fTitle">タイトル（例：夏合宿 / 県大会）</label>
             <input type="text" id="fTitle" placeholder="予定名">
           </div>
         </div>
 
-        <div id="practiceFields">
-          <div class="field">
-            <label>場所（例：アクアリーナ）</label>
-            <input type="text" id="fPlace" placeholder="場所">
-          </div>
-          <div class="field">
-            <label>ブログ担当（例：山本）</label>
-            <input type="text" id="fBlog" placeholder="担当者">
-          </div>
-          <div class="field">
-            <label>時間（例：7:20〜9:30／2部練は改行で2行）</label>
-            <textarea id="fTime" rows="2" placeholder="7:20〜9:30&#10;（2部練は改行して2行目に）"></textarea>
-          </div>
+        <div class="field">
+          <label for="fPlace">場所（例：アクアリーナ）</label>
+          <input type="text" id="fPlace" placeholder="場所">
+        </div>
+        <div class="field">
+          <label for="fTime">時間（例：7:20〜9:30／2部練は改行で2行）</label>
+          <textarea id="fTime" rows="2" placeholder="7:20〜9:30"></textarea>
+        </div>
+        <div class="field" id="lanesField">
+          <label for="fLanes">コース（例：3コース / 4・5コース）</label>
+          <input type="text" id="fLanes" placeholder="コース数やコース番号">
+        </div>
+        <div class="field">
+          <label for="fMeeting">集合（例：1階ロビーに18:45）</label>
+          <input type="text" id="fMeeting" placeholder="集合場所と時間">
+        </div>
+        <div class="field" id="blogField">
+          <label for="fBlog">ブログ担当（例：山本）</label>
+          <input type="text" id="fBlog" placeholder="担当者">
+        </div>
+        <div class="field">
+          <label for="fNote">備考（持ち物・連絡事項など）</label>
+          <textarea id="fNote" rows="2"></textarea>
         </div>
 
         <div class="field">
@@ -185,6 +208,6 @@
 
   <div id="loading" class="loading">処理中...</div>
 
-  <script type="module" src="js/app.js?v=2"></script>
+  <script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>

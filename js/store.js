@@ -97,12 +97,15 @@ export function buildSchedule(rec) {
     recurrence: weekly ? 'weekly' : 'none',
     weekday: weekly ? parseYmd(rec.startDate).getDay() : null,
     months: weekly ? [] : viewMonths(rec.startDate, endDate),
+    lanes: rec.lanes || '',
+    meeting: rec.meeting || '',
+    note: rec.note || '',
     updatedAt: fb.serverTimestamp()
   };
 }
 
 export function buildOverride(ov) {
-  return {
+  const data = {
     masterId: ov.masterId,
     date: ov.date,
     title: ov.title || '',
@@ -113,6 +116,9 @@ export function buildOverride(ov) {
     hidden: ov.hidden === true,
     updatedAt: fb.serverTimestamp()
   };
+  // 指定がない項目は保存しない（毎週の内容がそのまま使われる）
+  ['lanes', 'meeting', 'note'].forEach(f => { if (ov[f] !== undefined) data[f] = ov[f]; });
+  return data;
 }
 
 /** 画面で見ていた内容（rev）から変わっていなければ書き込む。rev が null なら「まだ無い」ことを確かめる。 */
