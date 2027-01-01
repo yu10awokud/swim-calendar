@@ -100,10 +100,10 @@ body {
 
 .day.multi { padding-top: 20px; display: flex; flex-direction: column; }
 .day.multi .fill-block {
-  position: relative; flex: 1; min-height: 40px; margin-top: 1px;
+  position: relative; display: flex; flex: 1; min-height: 40px; margin-top: 1px;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
-.day.multi .cell-body { position: relative; inset: auto; padding: 4px; }
+.day.multi .cell-body { position: relative; inset: auto; flex: 1; padding: 4px; }
 
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(15,23,42,.45);
@@ -425,7 +425,11 @@ span.row-date { font-weight: 700; }
   .cb-place, .cb-title { font-size: calc(12 * var(--u)); }
   .cb-time { font-size: calc(9 * var(--u)); margin-top: calc(6 * var(--u)); }
 
-  .cell-body { position: static; inset: auto; padding: calc(20 * var(--u)) calc(3 * var(--u)) calc(6 * var(--u)); justify-content: flex-start; }
+  .day.filled { display: flex; flex-direction: column; }
+  .cell-body { position: static; inset: auto; flex: 1; padding: 0 calc(3 * var(--u)); }
+  /* マス目の中央に置く。文字が多いときは、日付に重ならない高さから始めてマス目を伸ばす */
+  .day.filled .cell-body::before { content: ''; flex: 1 0 0; min-height: calc(20 * var(--u)); }
+  .day.filled .cell-body::after { content: ''; flex: 1 0 0; min-height: calc(6 * var(--u)); }
   .day.multi { padding-top: calc(20 * var(--u)); }
   .day.multi .fill-block { min-height: calc(40 * var(--u)); }
   .day.multi .cell-body { padding: calc(4 * var(--u)); }
