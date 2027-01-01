@@ -225,6 +225,17 @@
     </form>
   </div>
 
+  <div id="missingOverlay" class="modal-overlay">
+    <div class="modal missing-modal" role="dialog" aria-modal="true" aria-labelledby="missingTitle">
+      <div class="modal-head">
+        <h3 id="missingTitle"></h3>
+        <button type="button" id="missingCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <ul id="missingList" class="missing-list"></ul>
+      <a id="writeBtn" class="primary-btn" target="_blank" rel="noopener">ブログを書く</a>
+    </div>
+  </div>
+
   <div id="loading" class="loading">処理中...</div>
 
   <script type="module" src="js/app.js?v=3"></script>

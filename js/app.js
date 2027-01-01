@@ -1,7 +1,7 @@
 import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
-import { BLOG_URL, BLOG_FROM } from './config.js';
+import { BLOG_URL, BLOG_FROM, BLOG_WRITE_URL } from './config.js';
 import { initEditor, loadMasters, renderEditor, fillPoolSelect, blogPage } from './editor.js';
 import { clearRecords, countingYear, getRecords, renderRecords } from './records.js';
 
@@ -433,33 +433,53 @@ function renderBlog(cells) {
 /** 記事が提出されているはずの日か（練習が終わった日だけを対象にする） */
 function needsPost(date) { return date >= BLOG_FROM && date < ymd(new Date()); }
 
-/** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。 */
+/** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。押すと担当した日が分かる。 */
 function buildMissing() {
   const box = make('div', 'missing');
-  box.appendChild(make('span', 'missing-label', 'ブログ未提出'));
+  const label = make('p', 'missing-label', 'ブログ未提出');
+  box.appendChild(label);
   if (state.posts === null) loadPosts();
   const year = countingYear(new Date());
   const records = getRecords(store, year, year, showView);
-  let text, className = 'missing-note';
+  let text;
   if (state.posts === false || records.error) {
     text = '読み込めませんでした。「更新」を押してください。';
   } else if (!state.posts || !records.data) {
     text = '確認中...';
   } else {
-    const counts = new Map();
+    const people = new Map();
     records.data.entries.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach(e => {
-      if (needsPost(e.date) && !state.posts.has(e.date)) counts.set(e.name, (counts.get(e.name) || 0) + 1);
+      if (needsPost(e.date) && !state.posts.has(e.date)) people.set(e.name, (people.get(e.name) || []).concat(e));
     });
-    if (counts.size) {
-      text = [...counts].map(([name, n]) => name + (n > 1 ? '（' + n + '件）' : '')).join('、');
-      className = 'missing-names';
-    } else {
-      text = 'いません';
+    if (people.size) {
+      box.classList.add('is-alert');
+      label.textContent = 'ブログ未提出（名前を押すと、担当した日が出ます）';
+      const names = make('div', 'missing-names');
+      people.forEach((entries, name) => {
+        const b = make('button', 'missing-name', name + (entries.length > 1 ? '（' + entries.length + '件）' : ''));
+        b.type = 'button';
+        b.addEventListener('click', () => showMissing(name, entries));
+        names.appendChild(b);
+      });
+      box.appendChild(names);
+      return box;
     }
+    text = 'いません';
   }
-  box.appendChild(make('span', className, text));
+  box.appendChild(make('p', 'missing-note', text));
   return box;
 }
+
+/** 未提出の担当を、ポップアップで表示する */
+function showMissing(name, entries) {
+  document.getElementById('missingTitle').textContent = name + 'さんの未提出ブログ';
+  const list = document.getElementById('missingList');
+  list.innerHTML = '';
+  entries.forEach(e => list.appendChild(make('li', '', shortDate(e.date) + (e.place ? '：' + e.place : ''))));
+  document.getElementById('missingOverlay').classList.add('show');
+}
+
+function closeMissing() { document.getElementById('missingOverlay').classList.remove('show'); }
 
 let postsLoading = false;
 
@@ -1117,6 +1137,12 @@ function bindEvents() {
   document.getElementById('exportCancelBtn').addEventListener('click', closeExport);
   document.getElementById('exportOverlay').addEventListener('click', function (e) {
     if (e.target === this) closeExport();
+  });
+
+  document.getElementById('writeBtn').href = BLOG_WRITE_URL;
+  document.getElementById('missingCloseBtn').addEventListener('click', closeMissing);
+  document.getElementById('missingOverlay').addEventListener('click', function (e) {
+    if (e.target === this) closeMissing();
   });
 
   document.getElementById('modalCloseBtn').addEventListener('click', () => showModal(false));

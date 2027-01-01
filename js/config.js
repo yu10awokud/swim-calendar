@@ -14,6 +14,9 @@ export const EDITOR_EMAIL = 'swim-editor@example.com';
 // 部のブログのURL。空のあいだは「ブログを見る」ボタンを表示しない。
 export const BLOG_URL = 'https://kpumswim.jugem.jp/';
 
+// 「ブログを書く」で開く、ブログの管理者ページ
+export const BLOG_WRITE_URL = 'https://kpumswim.jugem.jp/manage/';
+
 // ブログの提出状況を表示する最初の日（これより前の練習は対象にしない）
 export const BLOG_FROM = '2026-09-01';
 
