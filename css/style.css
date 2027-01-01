@@ -368,15 +368,15 @@ span.row-date { font-weight: 700; }
 /* PC：カレンダーの右に詳細を並べる */
 @media (min-width: 960px) {
   body { padding-bottom: 20px; }
-  .tabs { position: static; max-width: 1280px; margin: 12px auto 0; padding: 0 12px; border: none; gap: 6px; }
+  .tabs { position: static; max-width: 1280px; margin: 12px auto 0; padding: 0 12px; border: none; gap: 6px; justify-content: center; }
   .tabs a { flex: 0 0 auto; flex-direction: row; gap: 7px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 9px; font-size: 14px; color: var(--text); }
   .tabs a[aria-current] { border-color: var(--accent); color: var(--accent); }
   .tabs svg { width: 19px; height: 19px; }
-  .blog-view, .editor-view { max-width: 680px; }
-  .can-edit .editor-tabs { max-width: 480px; }
-  .sub-tabs { max-width: 480px; }
+  .can-edit .editor-tabs { max-width: 480px; margin-left: auto; margin-right: auto; }
   .save-bar { bottom: 12px; }
   #app { max-width: 1280px; }
+  /* カレンダー以外は一覧なので、幅をせばめて中央に置く */
+  [data-view="blog"] #app, .can-edit:not([data-sub="calendar"]) #app { max-width: 704px; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
   .detail { margin-top: 0; position: sticky; top: 12px; }
 }
