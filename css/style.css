@@ -220,7 +220,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   display: flex; align-items: baseline; gap: 12px;
   padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: 14px;
 }
-.blog-date { flex: 0 0 7.4em; }
+.blog-date { flex: 0 0 5.2em; }
 .blog-name { flex: 0 0 auto; font-weight: 700; }
 .blog-place { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .blog-state { flex: 0 0 auto; font-size: 12px; }

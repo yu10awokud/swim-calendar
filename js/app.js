@@ -289,13 +289,8 @@ function render() {
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 
+/** 画面に出す日付（例：1/5(火)） */
 function dateLabel(dateStr) {
-  const d = parseYmd(dateStr);
-  return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + DOW[d.getDay()] + '）';
-}
-
-/** 編集者用の画面で使う、短い日付（例：1/5(火)） */
-function shortDate(dateStr) {
   const d = parseYmd(dateStr);
   return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')';
 }
@@ -327,7 +322,7 @@ function renderDetail(cells) {
   }
 
   const head = make('div', 'detail-head');
-  head.appendChild(make('h2', '', canEdit() ? shortDate(cell.date) : dateLabel(cell.date)));
+  head.appendChild(make('h2', '', dateLabel(cell.date)));
   if (cell.holiday) head.appendChild(make('span', 'detail-holiday', cell.holiday));
   box.appendChild(head);
 
@@ -353,7 +348,7 @@ function buildDetailCard(s, dateStr) {
   card.appendChild(head);
 
   const rows = [
-    ['期間', isMultiDay(s) ? [s.startDate, s.endDate].map(canEdit() ? shortDate : dateLabel).join(' 〜 ') : ''],
+    ['期間', isMultiDay(s) ? [s.startDate, s.endDate].map(dateLabel).join(' 〜 ') : ''],
     ['場所', practice ? '' : s.place],
     ['時間', s.time],
     ['コース', s.lanes],
@@ -480,7 +475,7 @@ function showMissing(people) {
   people.forEach((entries, name) => {
     const li = make('li');
     li.appendChild(make('b', '', name));
-    li.appendChild(make('span', '', entries.map(e => shortDate(e.date) + (e.place ? '：' + e.place : '')).join('\n')));
+    li.appendChild(make('span', '', entries.map(e => dateLabel(e.date) + (e.place ? '：' + e.place : '')).join('\n')));
     list.appendChild(li);
   });
   document.getElementById('missingOverlay').classList.add('show');
@@ -1176,7 +1171,7 @@ function bindEvents() {
 
 initColorPresets();
 initEditor({
-  state, store, make, dateLabel: shortDate, blogName, runWrite, notify, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
+  state, store, make, dateLabel, blogName, runWrite, notify, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
   cells: buildMonthCells,
   refresh: () => renderEditor(state.sub)
 });
