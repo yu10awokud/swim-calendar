@@ -14,6 +14,8 @@
 
 Claude にこのリポジトリの変更を依頼し、`main` に push すると、数分から10分ほどでサイトに反映されます。反映されないときは、ページを再読み込みしてください。
 
+`css/style.css`、`js/app.js`、`js/import.js` を変更したときは、`index.html` と `import.html` の `?v=2` の数字を1つ増やします。増やさないと、スマホに古いデザインがしばらく残ることがあります。
+
 ## 合言葉を変更する
 
 1. [Firebase コンソール](https://console.firebase.google.com)でプロジェクト `swim-calender` を開く
