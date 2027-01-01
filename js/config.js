@@ -12,4 +12,7 @@ export const FIREBASE_CONFIG = {
 export const EDITOR_EMAIL = 'swim-editor@example.com';
 
 // 部のブログのURL。空のあいだは「ブログを見る」ボタンを表示しない。
-export const BLOG_URL = '';
+export const BLOG_URL = 'https://kpumswim.jugem.jp/';
+
+// ブログの提出状況を表示する最初の日（これより前の練習は対象にしない）
+export const BLOG_FROM = '2026-09-01';

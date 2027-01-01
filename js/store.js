@@ -179,3 +179,10 @@ export async function importAll(schedules, overrides) {
   }
   return { added: fresh.length, skipped: jobs.length - fresh.length };
 }
+
+/** ブログに記事がある練習日の一覧。定期的に自動で作り直されるファイルを読む。 */
+export async function loadPostDates() {
+  const res = await fetch('data/blog-posts.json', { cache: 'no-cache' });
+  if (!res.ok) throw new StoreError('posts', 'ブログの記事一覧を読み込めませんでした');
+  return Object.values((await res.json()).posts).flat();
+}

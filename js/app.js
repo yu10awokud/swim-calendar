@@ -1,7 +1,7 @@
 import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
-import { BLOG_URL } from './config.js';
+import { BLOG_URL, BLOG_FROM } from './config.js';
 import { initEditor, loadMasters, renderEditor, fillPoolSelect, blogPage } from './editor.js';
 import { clearRecords, renderRecords } from './records.js';
 
@@ -22,6 +22,7 @@ const state = {
   view: 'home',          // 'home' / 'blog' / 'edit'
   sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master'
   blogTab: 'list',       // ブログ画面の中の画面：'list'（担当予定）/ 'records'（担当実績）
+  posts: null,           // ブログに記事がある練習日。読み込む前は null、読み込めなかったら false
   selected: '',          // 詳細を表示している日
   isEditor: false,       // この端末でパスワードを入力済みか
   editing: null,
@@ -104,6 +105,7 @@ async function load(year, month) {
 
 function reload() {
   clearRecords();
+  state.posts = null;
   return load(state.year, state.month);
 }
 
@@ -397,6 +399,9 @@ function renderBlog(cells) {
   }
   box.appendChild(make('h2', '', state.month + '月のブログ担当'));
 
+  if (state.view === 'blog' && state.posts === null) loadPosts();
+  if (state.posts === false) box.appendChild(make('p', 'hint', '提出状況を読み込めませんでした。「更新」を押すと、もう一度読み込みます。'));
+
   const today = ymd(new Date());
   const list = make('ul', 'blog-list');
   let nextFound = false;
@@ -405,13 +410,14 @@ function renderBlog(cells) {
     c.blocks.filter(b => b.kind === 'practice' && b.s.blogUser).forEach(b => {
       // 提出状況は、練習が終わった日だけに出す
       const over = c.date < today;
-      const late = over && !b.s.blogDone;
+      const known = over && c.date >= BLOG_FROM && !!state.posts;
+      const late = known && !state.posts.has(c.date);
       if (late) missing++;
       const row = make('li', over && !late ? 'past' : '');
       row.appendChild(make('span', 'blog-date', dateLabel(c.date)));
       row.appendChild(make('span', 'blog-name', blogName(b.s)));
       row.appendChild(make('span', 'blog-place', b.s.place));
-      if (over) row.appendChild(make('span', late ? 'blog-state is-missing' : 'blog-state', late ? '未提出' : '提出済み'));
+      if (known) row.appendChild(make('span', late ? 'blog-state is-missing' : 'blog-state', late ? '未提出' : '提出済み'));
       if (!over && !nextFound) {
         row.appendChild(make('span', 'blog-next', '次の担当'));
         nextFound = true;
@@ -422,6 +428,22 @@ function renderBlog(cells) {
   if (missing) box.appendChild(make('p', 'blog-missing', '未提出 ' + missing + '件'));
   if (list.children.length) box.appendChild(list);
   else box.appendChild(make('p', 'detail-empty', 'この月のブログ担当は、まだ決まっていません。'));
+}
+
+let postsLoading = false;
+
+/** ブログに記事がある日を読み込む。タイトルの日付だけで判断し、書いた人や内容は見ない。 */
+async function loadPosts() {
+  if (postsLoading) return;
+  postsLoading = true;
+  try {
+    state.posts = new Set(await store.loadPostDates());
+  } catch (err) {
+    console.error(err);
+    state.posts = false;
+  }
+  postsLoading = false;
+  showView();
 }
 
 /** 画面の中の小さな切り替え。tabs は [値, 表示] の配列。 */
@@ -989,7 +1011,6 @@ function saveModal() {
   const rec = {
     id: state.editing || '',
     bulk: !!before.bulk,
-    blogDone: !!before.blogDone,
     type: modal.type,
     title: document.getElementById('fTitle').value,
     place: document.getElementById('fPlace').value,
