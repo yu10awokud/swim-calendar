@@ -1161,7 +1161,11 @@ function initColorPresets() {
 function bindEvents() {
   document.getElementById('prevMonth').addEventListener('click', () => changeMonth(-1));
   document.getElementById('nextMonth').addEventListener('click', () => changeMonth(1));
-  document.getElementById('todayBtn').addEventListener('click', goToday);
+  document.getElementById('brandBtn').addEventListener('click', goToday);
+  // ホームを表示中に「ホーム」を押しても、今月と次の活動予定に戻る
+  document.querySelector('[data-tab=home]').addEventListener('click', function () {
+    if (state.view === 'home') goToday();
+  });
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
   document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
   // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）

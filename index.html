@@ -11,17 +11,17 @@
   <meta property="og:title" content="京府医水泳部活動予定">
   <meta property="og:description" content="ブログ・練習場所の割り当てをリアルタイムで確認">
   <!-- css か js を変更したら、このファイルの ?v= の数字をすべて1つ増やす。古い部品と新しい部品が混ざるのを防ぐ -->
-  <link rel="stylesheet" href="css/style.css?v=12">
+  <link rel="stylesheet" href="css/style.css?v=13">
   <script type="importmap">
   {
     "imports": {
-      "./js/config.js": "./js/config.js?v=12",
-      "./js/dates.js": "./js/dates.js?v=12",
-      "./js/editor.js": "./js/editor.js?v=12",
-      "./js/holidays.js": "./js/holidays.js?v=12",
-      "./js/records.js": "./js/records.js?v=12",
-      "./js/store.js": "./js/store.js?v=12",
-      "./js/vendor/firebase.js": "./js/vendor/firebase.js?v=12"
+      "./js/config.js": "./js/config.js?v=13",
+      "./js/dates.js": "./js/dates.js?v=13",
+      "./js/editor.js": "./js/editor.js?v=13",
+      "./js/holidays.js": "./js/holidays.js?v=13",
+      "./js/records.js": "./js/records.js?v=13",
+      "./js/store.js": "./js/store.js?v=13",
+      "./js/vendor/firebase.js": "./js/vendor/firebase.js?v=13"
     }
   }
   </script>
@@ -38,10 +38,9 @@
     <button id="backBtn" class="back-btn"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>担当一覧へ戻る</button>
     <header class="cal-header">
       <div class="cal-toolbar">
+        <button id="brandBtn" class="brand" aria-label="京府医水泳部 活動予定（今月に戻る）"><img src="img/kpum.png" width="124" height="144" alt=""><span>京府医水泳部　活動予定</span></button>
         <button id="prevMonth" class="nav-btn" aria-label="前の月">‹</button>
         <button id="nextMonth" class="nav-btn" aria-label="次の月">›</button>
-        <button id="todayBtn" class="ghost-btn">今日</button>
-
         <button id="jpgBtn" class="ghost-btn">JPG出力</button>
         <button id="lockBtn" class="ghost-btn">編集を終了</button>
         <button id="recordsBtn" class="ghost-btn">担当実績</button>
@@ -257,6 +256,6 @@
 
   <div id="loading" class="loading">処理中...</div>
 
-  <script type="module" src="js/app.js?v=12"></script>
+  <script type="module" src="js/app.js?v=13"></script>
 </body>
 </html>

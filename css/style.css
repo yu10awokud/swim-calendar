@@ -27,6 +27,14 @@ body {
   display: flex; justify-content: flex-end; align-items: center;
   gap: 8px; margin-bottom: 6px;
 }
+.brand {
+  display: none; align-items: center; gap: 9px; margin-right: auto; padding: 0; border: none; background: none; color: var(--text);
+  font: inherit; font-size: 20px; font-weight: 700; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+[data-view="home"] .brand { display: flex; }
+.brand img { width: auto; height: 42px; }
+.cal-toolbar .nav-btn { width: 32px; height: 32px; font-size: 18px; padding: 0; }
+body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 6px 11px; font-size: 13px; }
 .nav-btn {
   width: 36px; height: 36px; border: 1px solid var(--line);
   background: #fff; border-radius: 9px; font-size: 20px;
@@ -278,9 +286,9 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .editor-tabs .seg-btn { flex: 1; padding: 9px 2px; font-size: 13px; white-space: nowrap; }
 .can-edit:not([data-sub="calendar"]) .editor-view { display: block; }
 .can-edit:not([data-sub="calendar"]) .layout { display: none; }
-.no-month .cal-titlebar, .no-month #prevMonth, .no-month #nextMonth, .no-month #todayBtn { display: none; }
+.no-month .cal-titlebar, .no-month #prevMonth, .no-month #nextMonth { display: none; }
 /* カレンダー以外の画面では、月の切り替えを見出しの横に置く */
-.can-edit:not([data-sub="calendar"]) :is(#prevMonth, #nextMonth, #todayBtn) { display: none; }
+.can-edit:not([data-sub="calendar"]) :is(#prevMonth, #nextMonth) { display: none; }
 .editor-view h2 { margin: 0 0 4px; font-size: 17px; }
 .editor-view .rows + .ghost-btn { margin-bottom: 22px; }
 .sub-tabs { display: flex; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -412,9 +420,15 @@ span.row-date { font-weight: 700; }
   :root { --u: calc(100vw / 536); }
   #app { padding: calc(6 * var(--u)); }
   .cal-header { padding: calc(8 * var(--u)) calc(2 * var(--u)) calc(12 * var(--u)); }
-  .cal-toolbar { gap: 6px; margin-bottom: calc(6 * var(--u)); }
-  .cal-toolbar .nav-btn { width: 32px; height: 32px; font-size: 18px; padding: 0; }
+  .cal-toolbar { gap: 5px; margin-bottom: calc(10 * var(--u)); }
+  .cal-toolbar .nav-btn { width: 28px; height: 28px; font-size: 16px; }
   .cal-toolbar .ghost-btn { padding: 6px 12px; font-size: 13px; }
+  body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 0 8px; height: 28px; font-size: 12px; }
+  /* ボタンは小さく見せるが、指で押せる範囲は広くとる */
+  .cal-toolbar :is(.nav-btn, .ghost-btn) { position: relative; }
+  .cal-toolbar :is(.nav-btn, .ghost-btn)::after { content: ''; position: absolute; inset: -8px -2px; }
+  .brand { gap: calc(9 * var(--u)); font-size: calc(21 * var(--u)); }
+  .brand img { height: calc(46 * var(--u)); }
   .cal-titlebar { gap: calc(12 * var(--u)); }
   .cal-titlebar .mnum { font-size: calc(34 * var(--u)); }
   .cal-titlebar .mname, .cal-titlebar .year { font-size: calc(22 * var(--u)); }
