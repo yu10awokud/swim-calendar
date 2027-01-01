@@ -4,36 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>予定の取り込み｜部活カレンダー</title>
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <meta name="referrer" content="no-referrer">
+  <title>予定の移し替え｜部活カレンダー</title>
+  <link rel="stylesheet" href="css/style.css?v=4">
   <style>
-    #app { max-width: 720px; }
+    #app { max-width: 560px; }
     h1 { font-size: 22px; }
-    textarea { min-height: 120px; }
-    #result { white-space: pre-line; font-size: 14px; line-height: 1.6; }
+    #summary, #result { white-space: pre-line; font-size: 15px; line-height: 1.7; }
+    #result { font-weight: 700; }
     input[type="password"] { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px; font-size: 16px; }
   </style>
 </head>
 <body>
   <div id="app">
-    <h1>スプレッドシートの予定を取り込む</h1>
-    <p>スプレッドシートの内容を貼り付けて、新しい予定表へ写します。元のスプレッドシートは変わりません。既に取り込んだ予定は上書きしません。</p>
-    <div class="field">
-      <label for="schedulesText">「予定」シートの内容（見出しの行も含めて貼り付け）</label>
-      <textarea id="schedulesText"></textarea>
-    </div>
-    <div class="field">
-      <label for="overridesText">「例外」シートの内容（見出しの行も含めて貼り付け）</label>
-      <textarea id="overridesText"></textarea>
-    </div>
-    <div class="field">
-      <label for="pass">合言葉</label>
-      <input type="password" id="pass" autocomplete="current-password">
-    </div>
-    <button id="checkBtn" class="ghost-btn">1. 内容を確認</button>
-    <button id="importBtn" class="primary-btn" disabled>2. 取り込む</button>
+    <h1>予定の移し替え</h1>
+    <p id="summary">今の予定を読み込んでいます...</p>
+    <form id="form" hidden>
+      <div class="field">
+        <label for="pass">編集用パスワード</label>
+        <input type="password" id="pass" autocomplete="current-password">
+      </div>
+      <button id="startBtn" class="primary-btn">移し替える</button>
+    </form>
     <p id="result" role="status"></p>
   </div>
-  <script type="module" src="js/import.js?v=2"></script>
+  <script type="module" src="js/import.js?v=4"></script>
 </body>
 </html>
