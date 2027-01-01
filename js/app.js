@@ -2,7 +2,8 @@ import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL } from './config.js';
-import { initEditor, loadMasters, renderEditor, fillPoolSelect } from './editor.js';
+import { initEditor, loadMasters, renderEditor, fillPoolSelect, blogPage } from './editor.js';
+import { clearRecords, renderRecords } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
@@ -20,6 +21,7 @@ const state = {
   holidays: HOLIDAYS,
   view: 'home',          // 'home' / 'blog' / 'edit'
   sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master'
+  blogTab: 'list',       // ブログ画面の中の画面：'list'（担当予定）/ 'records'（担当実績）
   selected: '',          // 詳細を表示している日
   isEditor: false,       // この端末でパスワードを入力済みか
   editing: null,
@@ -100,7 +102,10 @@ async function load(year, month) {
   }
 }
 
-function reload() { return load(state.year, state.month); }
+function reload() {
+  clearRecords();
+  return load(state.year, state.month);
+}
 
 function getOverride(masterId, dateStr) {
   return state.overrideMap[masterId + '|' + dateStr] || null;
@@ -370,7 +375,7 @@ function blogName(s) { return (s.blogUser || '').replace(/^Ⓑ\s*/, ''); }
 
 // ===== ブログ画面 =====
 
-/** 表示中の月のブログ担当を一覧にする */
+/** ブログへのリンクと、担当予定または担当実績を表示する */
 function renderBlog(cells) {
   const box = document.getElementById('blogView');
   box.innerHTML = '';
@@ -380,6 +385,15 @@ function renderBlog(cells) {
     link.target = '_blank';
     link.rel = 'noopener';
     box.appendChild(link);
+  }
+  box.appendChild(subTabs([['list', '担当予定'], ['records', '担当実績']], state.blogTab, tab => {
+    state.blogTab = tab;
+    showView();
+  }));
+  // 実績は、この画面を開いたときだけ読み込む
+  if (state.blogTab === 'records') {
+    if (state.view === 'blog') renderRecords(box, { store, make, refresh: showView });
+    return;
   }
   box.appendChild(make('h2', '', state.month + '月のブログ担当'));
 
@@ -403,6 +417,19 @@ function renderBlog(cells) {
   else box.appendChild(make('p', 'detail-empty', 'この月のブログ担当は、まだ決まっていません。'));
 }
 
+/** 画面の中の小さな切り替え。tabs は [値, 表示] の配列。 */
+function subTabs(tabs, current, onChange) {
+  const box = make('div', 'sub-tabs');
+  tabs.forEach(([value, text]) => {
+    const b = make('button', value === current ? 'active' : '', text);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(value === current));
+    b.addEventListener('click', () => onChange(value));
+    box.appendChild(b);
+  });
+  return box;
+}
+
 // ===== 画面の切り替え（下のボタン） =====
 
 let editorKnown = false; // パスワードを入力済みかどうかを調べ終えたか
@@ -417,13 +444,18 @@ function showView() {
   document.body.dataset.view = view;
   document.body.dataset.sub = canEdit() ? state.sub : 'calendar';
   document.body.classList.toggle('can-edit', canEdit());
+  // 月に関係しない画面では、月の表示と切り替えボタンを隠す
+  document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
+    : canEdit() && (state.sub === 'master' || (state.sub === 'blog' && blogPage() === 'records')));
   document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
   document.querySelectorAll('.tabs a').forEach(a => {
     if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
   if (state.year) {
-    renderDetail(buildMonthCells());
+    const cells = buildMonthCells();
+    renderDetail(cells);
+    renderBlog(cells);
     if (canEdit()) renderEditor(state.sub);
   }
   if (view !== 'edit' && passDone) closePassphrase(false); // 「戻る」で編集画面から離れた
@@ -438,14 +470,19 @@ async function refreshEditor() {
   showView();
 }
 
-let poolOpened = false;
+const openedNext = new Set();
 
-/** 編集者用の中の画面を切り替える。一括登録は翌月分を入れることが多いので、最初に開いたときは翌月にする。 */
+/** 一括登録は翌月分を入れることが多いので、それぞれ最初に開いたときは翌月にする */
+function toNextMonth(key) {
+  const now = new Date();
+  if (!openedNext.has(key) && state.year === now.getFullYear() && state.month === now.getMonth() + 1) changeMonth(1);
+  openedNext.add(key);
+}
+
+/** 編集者用の中の画面を切り替える */
 function setSub(sub) {
   state.sub = sub;
-  const now = new Date();
-  if (sub === 'pool' && !poolOpened && state.year === now.getFullYear() && state.month === now.getMonth() + 1) changeMonth(1);
-  if (sub === 'pool') poolOpened = true;
+  if (sub === 'pool') toNextMonth('pool');
   window.scrollTo(0, 0);
   showView();
 }
@@ -1039,7 +1076,7 @@ function bindEvents() {
 
 initColorPresets();
 initEditor({
-  state, store, make, dateLabel, blogName, runWrite, notify, setSub, setColor, PRESET_COLORS,
+  state, store, make, dateLabel, blogName, runWrite, notify, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
   cells: buildMonthCells,
   refresh: () => renderEditor(state.sub)
 });

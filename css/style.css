@@ -232,10 +232,36 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .editor-tabs .seg-btn { flex: 1; padding: 9px 2px; font-size: 13px; white-space: nowrap; }
 .can-edit:not([data-sub="calendar"]) .editor-view { display: block; }
 .can-edit:not([data-sub="calendar"]) .layout { display: none; }
-.can-edit[data-sub="master"] .cal-titlebar, .can-edit[data-sub="master"] #prevMonth,
-.can-edit[data-sub="master"] #nextMonth, .can-edit[data-sub="master"] #todayBtn { display: none; }
+.no-month .cal-titlebar, .no-month #prevMonth, .no-month #nextMonth, .no-month #todayBtn { display: none; }
 .editor-view h2 { margin: 0 0 4px; font-size: 17px; }
 .editor-view .rows + .ghost-btn { margin-bottom: 22px; }
+.sub-tabs { display: flex; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.sub-tabs button {
+  flex: 1; padding: 9px 2px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none;
+  font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.sub-tabs button.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 700; }
+.sub-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.blog-view .sub-tabs { margin-top: 16px; }
+.blog-view .sub-tabs ~ h2 { margin-top: 0; }
+
+/* 担当実績 */
+.record-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.record-head h2, .blog-view .record-head h2 { flex: 1; margin: 0; }
+.records { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.records th, .records td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: center; font-weight: 400; }
+.records thead th { color: var(--muted); font-size: 12px; }
+.records th:first-child { width: 19%; text-align: left; overflow-wrap: anywhere; }
+.records tbody th { font-weight: 700; }
+.records .is-now { background: #eef3ff; }
+.records .total { font-weight: 700; }
+.records th:last-child, .records .total { width: 8%; }
+
+.member-name { flex: 0 0 5.2em; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.row-top .row-text { font-size: 13px; }
+.is-retired .member-name { color: var(--muted); }
+.check { display: flex !important; align-items: center; gap: 8px; }
+.check input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
 .row-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 
 .rows { list-style: none; margin: 10px 0 12px; padding: 0; border-top: 1px solid var(--line); }
@@ -253,8 +279,6 @@ span.row-date { font-weight: 700; }
 .row-top .ghost-btn { flex: 0 0 auto; }
 .row-info { display: flex; align-items: flex-start; gap: 10px; margin-top: 5px; font-size: 13px; }
 .row-text { flex: 1; min-width: 0; color: #5d6778; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
-.status { flex: 0 0 auto; font-size: 12px; line-height: 1.6; color: var(--muted); }
-.status.is-change { color: var(--accent); font-weight: 700; }
 .row-edit { margin-top: 10px; padding: 12px 12px 2px; border: 1px solid var(--line); border-radius: 9px; }
 .row-edit .ghost-btn { margin-bottom: 10px; }
 
@@ -279,7 +303,7 @@ span.row-date { font-weight: 700; }
 #weekdayFields .rows { margin-top: 8px; }
 #weekdayFields .ghost-btn { padding-left: 11px; padding-right: 11px; }
 .ghost-btn:disabled { opacity: .3; cursor: default; }
-.row-dow { flex: 0 0 1.6em; font-size: 15px; }
+.row-dow { flex: 0 0 2.4em; font-size: 15px; }
 .row-dow.is-sun { color: var(--sun); }
 .row-dow.is-sat { color: var(--sat); }
 .row-pools { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; line-height: 1.5; }
@@ -294,6 +318,7 @@ span.row-date { font-weight: 700; }
   .tabs svg { width: 19px; height: 19px; }
   .blog-view, .editor-view { max-width: 680px; }
   .can-edit .editor-tabs { max-width: 480px; }
+  .sub-tabs { max-width: 480px; }
   .save-bar { bottom: 12px; }
   #app { max-width: 1280px; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }

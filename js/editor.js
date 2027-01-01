@@ -1,13 +1,18 @@
 // 編集者用の画面：一括登録・ブログ・マスタ（個別登録は app.js のカレンダー）
 import { ymd, parseYmd } from './dates.js';
+import { autoAssign, fiscalYear, getRecords, renderRecords, showWaiting } from './records.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 const PLAN_FIELDS = ['place', 'time', 'lanes', 'meeting', 'note', 'color'];
 
 let app = null;                          // app.js から受け取る関数など
-let masters = { pools: [], members: [], weekdays: {} }; // weekdays：曜日 → プールのidを優先順に並べたもの
+let masters = { pools: [], members: [], weekdays: {}, blogDays: [] };
+// weekdays：曜日 → プールのidを優先順に並べたもの　blogDays：ブログ担当を前もって決める曜日
 const poolDrafts = {};                   // 日付 → 登録前の内容（null は「練習なし」）
-const blogDrafts = {};                   // 予定のid → 登録前の担当者
+const blogDrafts = {};                   // 予定のid → 登録前の担当者（個別登録）
+let bulk = { key: '', values: {} };      // 予定のid → 登録前の担当者（一括登録）
+let page = 'day';                        // ブログの中の画面：'day' / 'bulk' / 'records'
+let showPast = false;
 const opened = new Set();                // 一括登録で内容を開いている日
 let showAllDays = false;
 let editingMaster = null;                // { kind: 'pool' | 'member', item } か { kind: 'weekday', dow, ids }
@@ -25,6 +30,12 @@ export function initEditor(deps) {
   $('masterCancelBtn').addEventListener('click', closeMaster);
   $('masterCloseBtn').addEventListener('click', closeMaster);
   $('masterOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeMaster(); });
+  document.querySelectorAll('#memberFields [data-field]').forEach(box => {
+    box.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => {
+      const again = box.dataset.value === b.dataset.value;
+      setChoice(box.dataset.field, again && 'optional' in box.dataset ? '' : b.dataset.value);
+    }));
+  });
   $('wdAdd').addEventListener('change', () => {
     if ($('wdAdd').value) editingMaster.ids.push($('wdAdd').value);
     renderWeekdayForm();
@@ -39,6 +50,9 @@ export function initEditor(deps) {
     $('mColors').appendChild(p);
   });
 }
+
+/** ブログの中で開いている画面 */
+export function blogPage() { return page; }
 
 export async function loadMasters() {
   masters = await app.store.loadMasters();
@@ -297,68 +311,202 @@ async function savePools(rows) {
 // ===== ブログ担当 =====
 
 function renderBlogs(box) {
+  box.appendChild(app.subTabs([['day', '個別登録'], ['bulk', '一括登録'], ['records', '担当実績']], page, v => {
+    page = v;
+    if (v === 'bulk') app.toNextMonth('blog');
+    app.showView();
+  }));
+  if (page === 'day') renderBlogDays(box);
+  if (page === 'bulk') renderBlogBulk(box);
+  if (page === 'records') renderRecords(box, { store: app.store, make: app.make, refresh: app.refresh });
+}
+
+/** 表示中の月の練習と、その担当者 */
+function blogRows() {
   const rows = [];
   app.cells().filter(c => c.inMonth).forEach(c => {
     c.blocks.filter(b => b.kind === 'practice').forEach(b => {
-      const saved = app.blogName(b.s);
-      const value = b.s.id in blogDrafts ? blogDrafts[b.s.id] : saved;
-      rows.push({ date: c.date, s: b.s, saved, value });
+      rows.push({ id: b.s.id, date: c.date, dow: c.dow, holiday: c.holiday, place: b.s.place, saved: app.blogName(b.s) });
     });
   });
-  box.appendChild(app.make('h2', '', app.state.month + '月のブログ担当'));
-  if (!rows.length) {
-    box.appendChild(app.make('p', 'detail-empty', 'この月の練習がまだ登録されていません。先に「一括登録」で練習を登録してください。'));
-    return;
-  }
+  return rows;
+}
 
-  const counts = masters.members.map(m => [m.name, rows.filter(r => r.value === m.name).length]);
-  box.appendChild(app.make('p', 'hint', 'この月の担当回数：' + counts.map(c => c[0] + ' ' + c[1]).join('・')));
+/** 部員を、現役 → 引退、回生の高い順に並べる */
+function sortedMembers() {
+  return masters.members.slice().sort((a, b) =>
+    (a.status === 'retired') - (b.status === 'retired') || (b.grade || 0) - (a.grade || 0));
+}
 
-  const list = app.make('ul', 'rows');
-  rows.forEach(r => {
-    const li = app.make('li', 'row');
-    const top = app.make('div', 'row-top');
-    top.appendChild(app.make('span', 'row-date', app.dateLabel(r.date)));
-    const options = [['', '未定']].concat(masters.members.map(m => [m.name, m.name]));
-    if (r.value && !masters.members.some(m => m.name === r.value)) options.push([r.value, r.value]);
-    const el = select(options, r.value, app.dateLabel(r.date) + 'のブログ担当', v => {
-      blogDrafts[r.s.id] = v;
-      app.refresh();
+/** 現役の部員を回生ごとに分けた選択肢。引退した人などがすでに担当なら、その人も選べるようにしておく。 */
+function memberOptions(value, none) {
+  const active = sortedMembers().filter(m => m.status !== 'retired');
+  const options = [['', none]];
+  if (value && !active.some(m => m.name === value)) options.push([value, value]);
+  [...new Set(active.map(m => m.grade || 0))].forEach(g => {
+    options.push({
+      group: g ? g + '回生' : '回生の登録なし',
+      options: active.filter(m => (m.grade || 0) === g).map(m => [m.name, m.name])
     });
-    top.appendChild(el);
-    li.appendChild(top);
-    const info = app.make('div', 'row-info');
-    info.appendChild(app.make('span', 'row-text', [r.s.place, r.s.time.replace(/\n/g, ' / ')].filter(Boolean).join('・')));
-    if (r.value !== r.saved) info.appendChild(app.make('span', 'status is-change', '変更あり'));
-    li.appendChild(info);
-    list.appendChild(li);
+  });
+  return options;
+}
+
+function blogRow(r, sub, value, none, onChange) {
+  const li = app.make('li', 'row');
+  const top = app.make('div', 'row-top');
+  const left = app.make('div', 'row-date');
+  const date = app.make('b', '', app.dateLabel(r.date));
+  if (r.dow === 0 || r.holiday) date.classList.add('is-sun');
+  else if (r.dow === 6) date.classList.add('is-sat');
+  left.appendChild(date);
+  if (sub) left.appendChild(app.make('span', 'row-time', sub));
+  top.appendChild(left);
+  top.appendChild(select(memberOptions(value, none), value, app.dateLabel(r.date) + 'のブログ担当', onChange));
+  li.appendChild(top);
+  return li;
+}
+
+async function saveBlogRows(changed, valueOf) {
+  const month = app.state.month;
+  const done = await app.runWrite('登録', () => app.store.saveBlogs(
+    changed.map(r => ({ id: r.id, date: r.date, blogUser: valueOf(r) }))));
+  if (done) app.notify(month + '月のブログ担当を' + changed.length + '日分、登録しました');
+  return done;
+}
+
+/** 個別登録：1日ずつ担当を決める。急な変更や、当日に決める曜日の記録にも使う。 */
+function renderBlogDays(box) {
+  const today = ymd(new Date());
+  const rows = blogRows();
+  const valueOf = r => (r.id in blogDrafts ? blogDrafts[r.id] : r.saved);
+  const past = rows.filter(r => r.date < today);
+  const canHide = past.length > 0 && past.length < rows.length;
+  box.appendChild(app.make('h2', '', app.state.month + '月のブログ担当'));
+  if (!rows.length) return noPractice(box);
+
+  if (canHide) {
+    box.appendChild(button(showPast ? '過ぎた日を隠す' : '過ぎた日も表示', 'ghost-btn', () => {
+      showPast = !showPast;
+      app.refresh();
+    }));
+  }
+  const list = app.make('ul', 'rows');
+  rows.filter(r => !canHide || showPast || r.date >= today).forEach(r => {
+    const none = masters.blogDays.includes(r.dow) ? '未定' : '当日に決定';
+    list.appendChild(blogRow(r, r.place, valueOf(r), none, v => {
+      blogDrafts[r.id] = v;
+      app.refresh();
+    }));
   });
   box.appendChild(list);
 
-  const changed = rows.filter(r => r.value !== r.saved);
-  const open = rows.filter(r => !r.value).length;
-  const text = (changed.length ? '変更 ' + changed.length + '件' : '変更はありません') + (open ? '・未定 ' + open + '日' : '');
-  box.appendChild(saveBar(text, '担当を保存', changed.length > 0, async () => {
-    const done = await app.runWrite('保存', async () => {
-      await app.store.saveBlogs(changed.map(r => ({ id: r.s.id, date: r.date, blogUser: r.value })));
-      changed.forEach(r => { delete blogDrafts[r.s.id]; });
-    });
-    if (done) app.notify('ブログ担当を保存しました');
+  const changed = rows.filter(r => valueOf(r) !== r.saved);
+  const text = changed.length ? '変更 ' + changed.length + '日' : '変更はありません';
+  box.appendChild(saveBar(text, '登録', changed.length > 0, async () => {
+    if (await saveBlogRows(changed, valueOf)) {
+      changed.forEach(r => { delete blogDrafts[r.id]; });
+      app.refresh();
+    }
   }));
 }
 
+function noPractice(box) {
+  box.appendChild(app.make('p', 'detail-empty', 'この月の練習がまだ登録されていません。先に練習を登録してください。'));
+  box.appendChild(button('練習の一括登録を開く', 'ghost-btn', () => app.setSub('pool')));
+}
+
+/** 一括登録：担当回数の少ない人から自動で割り当て、確認してからまとめて登録する */
+function renderBlogBulk(box) {
+  const today = ymd(new Date());
+  const all = blogRows();
+  const rows = all.filter(r => masters.blogDays.includes(r.dow) && r.date >= today);
+  box.appendChild(app.make('h2', '', app.state.month + '月のブログ担当'));
+  if (!all.length) return noPractice(box);
+  if (!rows.length) {
+    box.appendChild(app.make('p', 'detail-empty', 'この月に、これから担当を決める日はありません。'));
+    return;
+  }
+  const names = sortedMembers().filter(m => m.status !== 'retired' && m.blog !== false).map(m => m.name);
+  if (!names.length) {
+    box.appendChild(app.make('p', 'detail-empty', '担当できる部員が登録されていません。「マスタ」で部員を登録してください。'));
+    return;
+  }
+  // 年度が変わった直後でも、前に担当した日の古い順に割り当てられるよう、前の年度から読み込む
+  const year = fiscalYear(rows[0].date);
+  const item = getRecords(app.store, year - 1, year, app.refresh);
+  if (showWaiting(box, app.make, item, app.refresh)) return;
+  const entries = item.data.entries;
+
+  // 練習・登録済みの担当・部員が変わったときだけ割り当て直す（選び直した内容を消さないため）
+  const key = rows.map(r => r.id + r.date + r.saved).join() + '|' + names.join();
+  if (bulk.key !== key) {
+    const auto = autoAssign(rows.filter(r => !r.saved).map(r => r.date), names, entries);
+    bulk = { key, values: Object.fromEntries(rows.map(r => [r.id, r.saved || auto[r.date]])) };
+  }
+  const values = bulk.values;
+
+  if (rows.some(r => !r.saved)) {
+    box.appendChild(app.make('p', 'hint', '担当回数の少ない人から入っています。変えると、その人がほかの日に入っている場合は入れ替わります。'));
+  }
+  const others = entries.filter(e => !rows.some(r => r.id === e.id));
+  const plan = others.concat(rows.map(r => ({ id: r.id, date: r.date, name: values[r.id] })));
+  const list = app.make('ul', 'rows');
+  rows.forEach(r => {
+    const value = values[r.id];
+    const nth = plan.filter(e => e.name === value && e.date <= r.date && fiscalYear(e.date) === fiscalYear(r.date)).length;
+    list.appendChild(blogRow(r, value ? '今年度' + nth + '回目' : '', value, '未定', v => {
+      const other = value && v && rows.find(x => x !== r && values[x.id] === v);
+      if (other) {
+        values[other.id] = value;
+        app.notify(app.dateLabel(other.date) + 'を' + value + 'さんに入れ替えました');
+      }
+      values[r.id] = v;
+      app.refresh();
+    }));
+  });
+  box.appendChild(list);
+
+  const changed = rows.filter(r => values[r.id] !== r.saved);
+  const fresh = changed.filter(r => !r.saved).length;
+  const text = [['未登録', fresh], ['変更', changed.length - fresh]]
+    .filter(x => x[1]).map(x => x[0] + ' ' + x[1] + '日').join('・') || '登録していない担当はありません';
+  box.appendChild(saveBar(text, 'まとめて登録', changed.length > 0, () => saveBlogRows(changed, r => values[r.id])));
+}
+
 // ===== マスタ =====
+
+const MEMBER_LABELS = {
+  status: { active: '現役', retired: '引退' },
+  sex: { m: '男', f: '女' },
+  dept: { medicine: '医学科', nursing: '看護学科' },
+  role: { player: 'プレ', manager: 'マネ' }
+};
+
+function memberInfo(m) {
+  return [m.status === 'retired' ? '引退' : '', m.grade ? m.grade + '回生' : '', MEMBER_LABELS.sex[m.sex],
+    MEMBER_LABELS.dept[m.dept], MEMBER_LABELS.role[m.role], m.blog === false ? 'ブログ対象外' : ''].filter(Boolean).join('・');
+}
+
+/** 部員の区分（押すと選ばれるボタン）。data-optional のものは、もう一度押すと未選択に戻る。 */
+function setChoice(field, value) {
+  const box = document.querySelector('#memberFields [data-field="' + field + '"]');
+  box.dataset.value = value || '';
+  box.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.value === box.dataset.value));
+}
+
+function choice(field) { return document.querySelector('#memberFields [data-field="' + field + '"]').dataset.value; }
 
 const NUMBERS = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 
 function renderMasters(box) {
   box.appendChild(app.make('h2', '', '曜日ごとのプール'));
-  box.appendChild(app.make('p', 'hint', '①が、一括登録で最初から選ばれます。'));
+  box.appendChild(app.make('p', 'hint', '①が、一括登録で最初から選ばれます。Ⓑは、ブログ担当を前もって決める曜日です。'));
   const weekdays = app.make('ul', 'rows');
   DOW.forEach((name, dow) => {
     const li = app.make('li', 'row');
     const top = app.make('div', 'row-top');
-    const day = app.make('b', 'row-dow', name);
+    const day = app.make('b', 'row-dow', name + (masters.blogDays.includes(dow) ? 'Ⓑ' : ''));
     if (dow === 0) day.classList.add('is-sun');
     if (dow === 6) day.classList.add('is-sat');
     top.appendChild(day);
@@ -393,12 +541,15 @@ function renderMasters(box) {
   box.appendChild(pools);
   box.appendChild(button('＋ プールを追加', 'ghost-btn', () => openMaster('pool', null)));
 
-  box.appendChild(app.make('h2', '', '部員（' + masters.members.length + '人）'));
+  const active = masters.members.filter(m => m.status !== 'retired').length;
+  const retired = masters.members.length - active;
+  box.appendChild(app.make('h2', '', '部員（現役' + active + '人' + (retired ? '・引退' + retired + '人' : '') + '）'));
   const members = app.make('ul', 'rows');
-  masters.members.forEach(m => {
-    const li = app.make('li', 'row');
+  sortedMembers().forEach(m => {
+    const li = app.make('li', m.status === 'retired' ? 'row is-retired' : 'row');
     const top = app.make('div', 'row-top');
-    top.appendChild(app.make('span', 'row-name', m.name));
+    top.appendChild(app.make('span', 'member-name', m.name));
+    top.appendChild(app.make('span', 'row-text', memberInfo(m)));
     top.appendChild(button('編集', 'ghost-btn', () => openMaster('member', m)));
     li.appendChild(top);
     members.appendChild(li);
@@ -418,6 +569,7 @@ function openWeekday(dow) {
   $('masterTitle').textContent = DOW[dow] + '曜のプール';
   showFields('weekdayFields');
   $('masterDeleteBtn').style.display = 'none';
+  $('wdBlog').checked = masters.blogDays.includes(dow);
   renderWeekdayForm();
   $('masterOverlay').classList.add('show');
 }
@@ -472,6 +624,10 @@ function openMaster(kind, item) {
     $('mMember').value = v.name || '';
     $('mMember').rows = item ? 1 : 4;
     $('mMemberHint').style.display = item ? 'none' : 'block';
+    $('mGrade').value = v.grade || (item ? '' : '1');
+    setChoice('status', v.status || 'active');
+    setChoice('blog', v.blog === false ? 'no' : 'yes');
+    ['sex', 'dept', 'role'].forEach(f => setChoice(f, v[f]));
   }
   $('masterOverlay').classList.add('show');
 }
@@ -485,7 +641,8 @@ async function saveMaster(e) {
   let write;
   if (kind === 'weekday') {
     const { dow, ids } = editingMaster;
-    write = () => app.store.saveWeekday(dow, ids);
+    const blog = $('wdBlog').checked;
+    write = () => app.store.saveWeekday(dow, ids, blog);
   } else if (kind === 'pool') {
     const name = $('mName').value.trim();
     if (!name) return fail('プールの名前を入力してください。');
@@ -502,14 +659,18 @@ async function saveMaster(e) {
     if (item && names.length > 1) return fail('1人分の名前を入力してください。');
     const same = names.find(n => masters.members.some(m => m.name === n && m !== item));
     if (same) return fail('「' + same + '」はすでに登録されています。');
-    write = () => app.store.saveMembers(names.map(name => ({ id: item ? item.id : '', name })));
+    const common = {
+      status: choice('status'), grade: Number($('mGrade').value) || null,
+      sex: choice('sex'), dept: choice('dept'), role: choice('role'), blog: choice('blog') === 'yes'
+    };
+    write = () => app.store.saveMembers(names.map(name => ({ id: item ? item.id : '', name, ...common })));
   }
   if (await app.runWrite('保存', async () => { await write(); await loadMasters(); })) closeMaster();
 }
 
 async function deleteMaster() {
   const { kind, item } = editingMaster;
-  if (!confirm('「' + item.name + '」をマスタから削除しますか？（登録済みの予定は残ります）')) return;
+  if (!confirm('「' + item.name + '」をマスタから削除しますか？（登録済みの予定' + (kind === 'member' ? 'と担当実績は残ります。引退した人は、削除せずに「引退」にすることをおすすめします' : 'は残ります') + '）')) return;
   if (await app.runWrite('削除', async () => { await app.store.deleteMaster(kind, item.id); await loadMasters(); })) closeMaster();
 }
 
