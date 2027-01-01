@@ -1,8 +1,12 @@
 import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
+import { BLOG_URL, BLOG_FROM, BLOG_WRITE_URL } from './config.js';
+import { initEditor, loadMasters, mastersLoaded, renderEditor, fillPoolSelect, blogPage } from './editor.js';
+import { arrowHeading, clearRecords, countingYear, getRecords, renderRecords, resetRecordView } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
+
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
                      'July', 'August', 'September', 'October', 'November', 'December'];
@@ -11,19 +15,25 @@ const state = {
   year: 0,
   month: 0,
   schedules: [],
-  overrides: [],
-  overrideMap: {},
   holidays: HOLIDAYS,
+  view: 'home',          // 'home' / 'blog' / 'edit'
+  sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master'
+  blogTab: 'list',       // ブログ画面の中の画面：'list'（担当一覧）/ 'records'（担当実績）
+  posts: null,           // ブログに記事がある練習日。読み込む前は null、読み込めなかったら false
+  selected: '',          // 詳細を表示している日
+  isEditor: false,       // この端末でパスワードを入力済みか
   editing: null,
-  editMaster: null,
-  editDate: null,
-  editIsWeekly: false,
-  editHasOverride: false,
-  editRev: null,         // 編集を始めた時点の予定の版
-  editOverrideRev: null  // 編集を始めた時点の「この日だけ」の版
+  editRev: null          // 編集を始めた時点の予定の版
 };
 
-function showLoading(on) { document.getElementById('loading').classList.toggle('show', on); }
+let notifyTimer = null;
+
+function showLoading(on) {
+  clearTimeout(notifyTimer);
+  const el = document.getElementById('loading');
+  el.textContent = '処理中...';
+  el.classList.toggle('show', on);
+}
 
 // ===== 読み込み =====
 
@@ -31,7 +41,7 @@ function showLoading(on) { document.getElementById('loading').classList.toggle('
 let target = { year: 0, month: 0 };
 let loadSeq = 0;
 
-function cacheKey(year, month) { return 'swim-calendar:' + year + '-' + pad(month); }
+function cacheKey(year, month) { return 'swim-calendar2:' + year + '-' + pad(month); }
 
 function saveCache(year, month, data) {
   try { localStorage.setItem(cacheKey(year, month), JSON.stringify(data)); } catch (e) { /* 保存できなくても表示はできる */ }
@@ -45,11 +55,6 @@ function applyData(year, month, data) {
   state.year = year;
   state.month = month;
   state.schedules = data.schedules;
-  state.overrides = data.overrides;
-  state.overrideMap = {};
-  state.overrides.forEach(function (ov) {
-    state.overrideMap[ov.masterId + '|' + ov.date] = ov;
-  });
   render();
 }
 
@@ -69,6 +74,7 @@ async function load(year, month) {
     applyData(year, month, data);
     saveCache(year, month, data);
     showError('');
+    if (state.isEditor && !mastersLoaded()) showMastersError();
     return true;
   } catch (err) {
     if (seq !== loadSeq) return false;
@@ -79,7 +85,7 @@ async function load(year, month) {
       applyData(year, month, cached);
       showError(label + '前回読み込んだ内容を表示しています。');
     } else {
-      if (!state.year) applyData(year, month, { schedules: [], overrides: [] });
+      if (!state.year) applyData(year, month, { schedules: [] });
       showError(label + '通信環境を確認して、再試行してください。');
     }
     document.getElementById('retryBtn').onclick = function () { load(year, month); };
@@ -90,35 +96,21 @@ async function load(year, month) {
   }
 }
 
-function reload() { return load(state.year, state.month); }
-
-function getOverride(masterId, dateStr) {
-  return state.overrideMap[masterId + '|' + dateStr] || null;
+/** 予定に加えて、プールや部員の登録内容も最新にする */
+async function reloadAll() {
+  await reload();
+  if (!state.isEditor) return;
+  await refreshMasters();
+  showView();
 }
 
-function effective(s, dateStr) {
-  if (s.recurrence !== 'weekly') return s;
-  const ov = getOverride(s.id, dateStr);
-  if (!ov) return s;
-  const m = Object.assign({}, s);
-  m.title = ov.title;
-  m.place = ov.place;
-  m.blogUser = ov.blogUser;
-  m.time = ov.time;
-  m.color = ov.color || s.color;
-  m._hidden = ov.hidden;
-  m._ovDate = dateStr;
-  return m;
+function reload() {
+  clearRecords();
+  state.posts = null;
+  return load(state.year, state.month);
 }
 
 function occursOn(s, dateStr) {
-  const date = parseYmd(dateStr);
-  if (s.recurrence === 'weekly') {
-    if (date.getDay() !== Number(s.weekday) || date < parseYmd(s.startDate)) return false;
-    const ov = getOverride(s.id, dateStr);
-    if (ov && ov.hidden) return false;
-    return true;
-  }
   if (s.type === 'event') {
     return dateStr >= s.startDate && dateStr <= (s.endDate || s.startDate);
   }
@@ -131,8 +123,7 @@ function schedulesOnDate(dateStr) {
 }
 
 function isMultiDay(s) {
-  return s.type === 'event' && s.recurrence === 'none' &&
-         s.endDate && s.endDate !== s.startDate;
+  return s.type === 'event' && s.endDate && s.endDate !== s.startDate;
 }
 
 function buildMonthCells() {
@@ -170,8 +161,8 @@ function buildMonthCells() {
     if (inMonth) {
 
       const md = mdMap[dStr];
-      const practices = schedulesOnDate(dStr).filter(s => s.type === 'practice').map(s => effective(s, dStr));
-      const events = schedulesOnDate(dStr).filter(s => s.type === 'event' && !isMultiDay(s)).map(s => effective(s, dStr));
+      const practices = schedulesOnDate(dStr).filter(s => s.type === 'practice');
+      const events = schedulesOnDate(dStr).filter(s => s.type === 'event' && !isMultiDay(s));
       if (md) cell.blocks.push({ kind: 'md', color: md.color, title: md.title, sched: md.sched });
       practices.forEach(p => cell.blocks.push({ kind: 'practice', color: p.color, s: p }));
       events.forEach(e => cell.blocks.push({ kind: 'event', color: e.color, s: e }));
@@ -196,6 +187,14 @@ function render() {
   const cal = document.getElementById('calendar');
   cal.innerHTML = '';
   const cells = buildMonthCells();
+  const today = ymd(new Date());
+
+  // 表示中の月の日が選ばれていなければ、今日以降で最初に予定がある日を選ぶ
+  if (!cells.some(c => c.inMonth && c.date === state.selected)) {
+    const next = cells.find(c => c.inMonth && c.date >= today && c.blocks.length);
+    const hasToday = cells.some(c => c.inMonth && c.date === today);
+    state.selected = hasToday ? (next ? next.date : today) : '';
+  }
 
   for (let w = 0; w < 6; w++) {
     const weekEl = document.createElement('div');
@@ -205,7 +204,6 @@ function render() {
 
     for (let c = 0; c < 7; c++) {
       const cell = cells[w * 7 + c];
-      const dStr = cell.date;
       const blocks = cell.blocks;
 
       const dayEl = document.createElement('div');
@@ -214,24 +212,19 @@ function render() {
       if (cell.dow === 6) dayEl.classList.add('sat');
       if (cell.holiday) dayEl.classList.add('holiday');
       if (!cell.inMonth) dayEl.classList.add('other-month');
+      dayEl.dataset.date = cell.date;
+      dayEl.tabIndex = 0;
+      dayEl.setAttribute('role', 'button');
+      const pick = function () { selectDay(cell.date); };
+      dayEl.addEventListener('click', pick);
+      dayEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+      });
 
       const num = document.createElement('div');
       num.className = 'day-num';
       num.textContent = cell.dayNum;
       dayEl.appendChild(num);
-
-      if (!cell.inMonth) {
-        if (blocks.length) {
-          const b = blocks[0];
-          dayEl.classList.add('filled');
-          dayEl.style.background = hexToRgba(b.color, 0.16);
-          dayEl.appendChild(buildCellBody(b));
-          dayEl.addEventListener('click', function () { openModalForEdit(b.s || b.sched, dStr); });
-        }
-        grid.appendChild(dayEl);
-        continue;
-      }
-      dayEl.dataset.date = dStr;
 
       if (cell.note) {
         const note = document.createElement('div');
@@ -241,37 +234,351 @@ function render() {
       }
 
       if (blocks.length === 1) {
-
-        const b = blocks[0];
         dayEl.classList.add('filled');
-        dayEl.style.background = hexToRgba(b.color, 0.16);
-        dayEl.appendChild(buildCellBody(b));
-        dayEl.addEventListener('click', function () { openModalForEdit(b.s || b.sched, dStr); });
+        dayEl.style.background = hexToRgba(blocks[0].color, 0.16);
+        dayEl.appendChild(buildCellBody(blocks[0]));
       } else if (blocks.length > 1) {
-
         dayEl.classList.add('multi');
         blocks.forEach(b => {
           const sub = document.createElement('div');
           sub.className = 'fill-block';
           sub.style.background = hexToRgba(b.color, 0.16);
           sub.appendChild(buildCellBody(b));
-          sub.addEventListener('click', function (e) { e.stopPropagation(); openModalForEdit(b.s || b.sched, dStr); });
           dayEl.appendChild(sub);
         });
-        dayEl.addEventListener('click', function (e) {
-          if (e.target.closest('.fill-block')) return;
-          openModalForAdd(dStr);
-        });
-      } else {
-
-        dayEl.addEventListener('click', function () { openModalForAdd(dStr); });
       }
-
       grid.appendChild(dayEl);
     }
     weekEl.appendChild(grid);
     cal.appendChild(weekEl);
   }
+  renderDetail(cells);
+  renderBlog(cells);
+  if (canEdit()) renderEditor(state.sub);
+}
+
+// ===== 選んだ日の詳細 =====
+
+const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+
+/** 画面に出す日付（例：1/5(火)） */
+function dateLabel(dateStr) {
+  const d = parseYmd(dateStr);
+  return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')';
+}
+
+/** 日付を選ぶ。前後の月の日なら、その月へ移動する。 */
+async function selectDay(dateStr) {
+  state.selected = dateStr;
+  const d = parseYmd(dateStr);
+  if (d.getMonth() + 1 !== state.month) await load(d.getFullYear(), d.getMonth() + 1);
+  else renderDetail(buildMonthCells());
+}
+
+function make(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text) el.textContent = text;
+  return el;
+}
+
+function renderDetail(cells) {
+  document.querySelectorAll('.day').forEach(el => {
+    el.classList.toggle('selected', el.dataset.date === state.selected);
+  });
+  const box = document.getElementById('detail');
+  box.innerHTML = '';
+  const cell = cells.find(c => c.date === state.selected);
+  if (!cell) {
+    return;
+  }
+
+  const head = make('div', 'detail-head');
+  head.appendChild(make('h2', '', dateLabel(cell.date)));
+  if (cell.holiday) head.appendChild(make('span', 'detail-holiday', cell.holiday));
+  box.appendChild(head);
+
+  if (!cell.blocks.length) box.appendChild(make('p', 'detail-empty', '予定はありません。'));
+  cell.blocks.forEach(b => box.appendChild(buildDetailCard(b.s || b.sched, cell.date)));
+
+  if (canEdit()) {
+    const add = make('button', 'ghost-btn detail-add', '＋ この日に予定を追加');
+    add.type = 'button';
+    add.addEventListener('click', () => openModalForAdd(cell.date));
+    box.appendChild(add);
+  }
+}
+
+function buildDetailCard(s, dateStr) {
+  const card = make('article', 'detail-card');
+  const practice = s.type === 'practice';
+  const head = make('div', 'detail-title');
+  const swatch = make('span', 'swatch');
+  swatch.style.background = s.color;
+  head.appendChild(swatch);
+  head.appendChild(make('h3', '', practice ? (s.place || '練習') : (s.title || '(無題)')));
+  card.appendChild(head);
+
+  const rows = [
+    ['期間', isMultiDay(s) ? [s.startDate, s.endDate].map(dateLabel).join(' 〜 ') : ''],
+    ['場所', practice ? '' : s.place],
+    ['時間', s.time],
+    ['コース', s.lanes],
+    ['集合', s.meeting],
+    ['ブログ', blogName(s)],
+    ['備考', s.note]
+  ];
+  const list = make('dl', 'detail-rows');
+  rows.forEach(([label, value]) => {
+    if (!value) return;
+    list.appendChild(make('dt', '', label));
+    list.appendChild(make('dd', '', value));
+  });
+  if (list.children.length) card.appendChild(list);
+
+  if (canEdit()) {
+    const edit = make('button', 'ghost-btn detail-edit', '編集');
+    edit.type = 'button';
+    edit.addEventListener('click', () => openModalForEdit(s));
+    head.appendChild(edit);
+  }
+  return card;
+}
+
+function blogName(s) { return (s.blogUser || '').replace(/^Ⓑ\s*/, ''); }
+
+// ===== ブログ画面 =====
+
+/** ブログへのリンクと、担当一覧または担当実績を表示する */
+function renderBlog(cells) {
+  const box = document.getElementById('blogView');
+  box.innerHTML = '';
+  // 実績は、この画面を開いたときだけ読み込む
+  if (state.blogTab === 'records') {
+    renderRecords(box, { store, make, refresh: showView });
+    return;
+  }
+  if (BLOG_URL) {
+    const link = make('a', 'primary-btn', 'ブログを確認する');
+    link.href = BLOG_URL;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    box.appendChild(link);
+  }
+  if (state.view === 'blog') box.appendChild(buildMissing());
+  box.appendChild(arrowHeading(make, state.month + '月の担当一覧', ['前の月', '次の月'], changeMonth));
+
+  const today = ymd(new Date());
+  const list = make('ul', 'blog-list');
+  let nextFound = false;
+  cells.filter(c => c.inMonth).forEach(c => {
+    c.blocks.filter(b => b.kind === 'practice' && b.s.blogUser).forEach(b => {
+      const over = c.date < today;
+      const known = !!state.posts && needsPost(c.date);
+      const late = known && !state.posts.has(c.date);
+      const row = make('li', over && !late ? 'past' : '');
+      row.appendChild(make('span', 'blog-date', dateLabel(c.date)));
+      row.appendChild(make('span', 'blog-name', blogName(b.s)));
+      row.appendChild(make('span', 'blog-place', b.s.place));
+      if (known) row.appendChild(make('span', late ? 'blog-state is-missing' : 'blog-state', late ? '未提出' : '提出済み'));
+      if (!over && !nextFound) {
+        row.appendChild(make('span', 'blog-next', '次の担当'));
+        nextFound = true;
+      }
+      list.appendChild(row);
+    });
+  });
+  if (list.children.length) box.appendChild(list);
+  else box.appendChild(make('p', 'detail-empty', 'この月のブログ担当は、まだ決まっていません。'));
+}
+
+/** 記事が提出されているはずの日か（練習が終わった日だけを対象にする） */
+function needsPost(date) { return date >= BLOG_FROM && date < ymd(new Date()); }
+
+/** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。押すと担当した日が分かる。 */
+function buildMissing() {
+  if (state.posts === null) loadPosts();
+  const year = countingYear(new Date());
+  const records = getRecords(store, year, year, showView);
+  let text = '';
+  const people = new Map();
+  if (state.posts === false || records.error) {
+    text = '読み込めませんでした';
+  } else if (!state.posts || !records.data) {
+    text = '確認中...';
+  } else {
+    records.data.entries.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach(e => {
+      if (needsPost(e.date) && !state.posts.has(e.date)) people.set(e.name, (people.get(e.name) || []).concat(e));
+    });
+    if (!people.size) text = 'いません';
+  }
+
+  const box = make(text ? 'div' : 'button', text ? 'missing' : 'missing is-alert');
+  box.appendChild(make('span', 'missing-label', 'ブログ未提出'));
+  if (text) {
+    box.appendChild(make('span', 'missing-note', text));
+    if (state.posts === false || records.error) {
+      const retry = make('button', 'ghost-btn', '再試行');
+      retry.type = 'button';
+      retry.addEventListener('click', reload);
+      box.appendChild(retry);
+    }
+    return box;
+  }
+  box.type = 'button';
+  box.appendChild(make('span', 'missing-names', [...people.keys()].join('・')));
+  box.addEventListener('click', () => showMissing(people));
+  return box;
+}
+
+/** 未提出の担当を、全員分まとめてポップアップで表示する */
+function showMissing(people) {
+  const list = document.getElementById('missingList');
+  list.innerHTML = '';
+  people.forEach((entries, name) => {
+    const li = make('li');
+    li.appendChild(make('b', '', name));
+    li.appendChild(make('span', '', entries.map(e => dateLabel(e.date) + (e.place ? '：' + e.place : '')).join('\n')));
+    list.appendChild(li);
+  });
+  document.getElementById('missingOverlay').classList.add('show');
+}
+
+function closeMissing() { document.getElementById('missingOverlay').classList.remove('show'); }
+
+let postsLoading = false;
+
+/** ブログに記事がある日を読み込む。タイトルの日付だけで判断し、書いた人や内容は見ない。 */
+async function loadPosts() {
+  if (postsLoading) return;
+  postsLoading = true;
+  try {
+    state.posts = new Set(await store.loadPostDates());
+  } catch (err) {
+    console.error(err);
+    state.posts = false;
+  }
+  postsLoading = false;
+  showView();
+}
+
+/** 画面の中の小さな切り替え。tabs は [値, 表示] の配列。 */
+function subTabs(tabs, current, onChange) {
+  const box = make('div', 'sub-tabs');
+  tabs.forEach(([value, text]) => {
+    const b = make('button', value === current ? 'active' : '', text);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(value === current));
+    b.addEventListener('click', () => onChange(value));
+    box.appendChild(b);
+  });
+  return box;
+}
+
+// ===== 画面の切り替え（下のボタン） =====
+
+let editorKnown = false; // パスワードを入力済みかどうかを調べ終えたか
+
+function canEdit() { return state.view === 'edit' && state.isEditor; }
+
+function showView() {
+  const [name, page] = location.hash.slice(1).split('/');
+  const view = ['home', 'blog', 'edit'].includes(name) ? name : 'home';
+  const blogTab = view === 'blog' && page === 'records' ? 'records' : 'list';
+  if (view !== state.view || blogTab !== state.blogTab) {
+    window.scrollTo(0, 0);
+    resetRecordView();
+  }
+  state.view = view;
+  state.blogTab = blogTab;
+  document.body.dataset.view = view;
+  document.body.dataset.sub = canEdit() ? state.sub : 'calendar';
+  document.body.classList.toggle('can-edit', canEdit());
+  // 月に関係しない画面では、月の表示と切り替えボタンを隠す
+  document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
+    : canEdit() && (state.sub === 'master' || (state.sub === 'blog' && blogPage() === 'records')));
+  document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
+  document.querySelectorAll('.tabs a').forEach(a => {
+    if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  if (state.year) {
+    const cells = buildMonthCells();
+    renderDetail(cells);
+    renderBlog(cells);
+    if (canEdit()) renderEditor(state.sub);
+  }
+  if (view !== 'edit' && passDone) closePassphrase(false); // 「戻る」で編集画面から離れた
+  if (view === 'edit' && editorKnown && !state.isEditor && !passDone) openEditor();
+}
+
+/** パスワードを入力済みかどうかを調べて、画面に反映する */
+async function refreshEditor() {
+  state.isEditor = await store.isEditor();
+  if (state.isEditor) await refreshMasters();
+  editorKnown = true;
+  showView();
+}
+
+/** プール・曜日・部員の登録内容を読み込む */
+async function refreshMasters() {
+  try {
+    await loadMasters();
+  } catch (err) {
+    console.error(err);
+    if (isExpired(err)) {
+      await store.lock();
+      state.isEditor = false;
+    } else showMastersError();
+  }
+}
+
+function showMastersError() {
+  showError('プールと部員の一覧を読み込めませんでした。通信環境を確認して、再試行してください。');
+  document.getElementById('retryBtn').onclick = async () => {
+    showError('');
+    await refreshMasters();
+    showView();
+  };
+}
+
+const openedNext = new Set();
+
+/** 一括登録は翌月分を入れることが多いので、それぞれ最初に開いたときは翌月にする */
+function toNextMonth(key) {
+  const now = new Date();
+  if (!openedNext.has(key) && state.year === now.getFullYear() && state.month === now.getMonth() + 1) changeMonth(1);
+  openedNext.add(key);
+}
+
+/** 編集者用の中の画面を切り替える */
+function setSub(sub) {
+  state.sub = sub;
+  resetRecordView();
+  if (sub === 'pool') toNextMonth('pool');
+  window.scrollTo(0, 0);
+  showView();
+}
+
+/** 画面の下に、終わったことを短く知らせる */
+function notify(text) {
+  const el = document.getElementById('loading');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+/** 編集画面を開いたときに、パスワードを入力してもらう。キャンセルしたらホームに戻る。 */
+async function openEditor() {
+  if (await askPassphrase()) await refreshEditor();
+  else if (state.view === 'edit') location.hash = 'home';
+}
+
+async function lockEditor() {
+  await store.lock();
+  location.hash = 'home';
+  await refreshEditor();
 }
 
 function buildCellBody(b) {
@@ -314,7 +621,7 @@ function buildCellBody(b) {
 function buildNoteText(holiday, practices) {
   const parts = [];
   if (holiday) parts.push(holiday);
-  practices.forEach(p => { if (p.blogUser) parts.push(p.blogUser); });
+  practices.forEach(p => { if (blogName(p)) parts.push('Ⓑ' + blogName(p)); });
   return parts.join('\n');
 }
 
@@ -557,95 +864,58 @@ function showExportPreview_(dataUrl, name) {
 }
 
 const modal = {
-  overlay: null, title: null, type: 'practice', rec: 'none', color: PRESET_COLORS[0],
-  scope: 'day'
+  overlay: null, title: null, type: 'practice', color: PRESET_COLORS[0]
 };
 
 function openModalForAdd(dateStr) {
   state.editing = null;
-  state.editMaster = null;
-  state.editDate = dateStr;
-  state.editIsWeekly = false;
-  state.editHasOverride = false;
   state.editRev = null;
-  state.editOverrideRev = null;
   document.getElementById('modalTitle').textContent = '予定を追加';
-  document.getElementById('addSameDayBtn').style.display = 'none';
   document.getElementById('deleteBtn').style.display = 'none';
-  document.getElementById('revertBtn').style.display = 'none';
 
   setType('practice');
-  setRec('none');
   setColor(PRESET_COLORS[0]);
+  document.getElementById('fPool').value = '';
+  fillPoolSelect(dateStr);
   document.getElementById('fTitle').value = '';
   document.getElementById('fPlace').value = '';
   document.getElementById('fBlog').value = '';
   document.getElementById('fTime').value = '';
+  document.getElementById('fLanes').value = '';
+  document.getElementById('fMeeting').value = '';
+  document.getElementById('fNote').value = '';
   document.getElementById('fStart').value = dateStr;
   document.getElementById('fEnd').value = dateStr;
 
-  updateScopeUI();
-  renderExistingList(dateStr);
   showModal(true);
 }
 
-function openModalForEdit(s, dateStr) {
-
+function openModalForEdit(s) {
   const master = state.schedules.filter(function (x) { return x.id === s.id; })[0] || s;
   state.editing = s.id;
-  state.editMaster = master;
-  state.editDate = dateStr || s.startDate;
-  state.editIsWeekly = (master.recurrence === 'weekly');
-  state.editHasOverride = state.editIsWeekly && !!getOverride(s.id, state.editDate);
-
-  const ov = getOverride(s.id, state.editDate);
   state.editRev = master._rev;
-  state.editOverrideRev = ov ? ov._rev : null;
 
   document.getElementById('modalTitle').textContent = '予定を編集';
-  document.getElementById('addSameDayBtn').style.display = 'inline-block';
   document.getElementById('deleteBtn').style.display = 'inline-block';
 
-  document.getElementById('revertBtn').style.display = state.editHasOverride ? 'inline-block' : 'none';
-
-  setScope(state.editIsWeekly ? 'day' : 'all');
-
-  document.getElementById('existingList').innerHTML = '';
+  fillForm(master);
   showModal(true);
 }
 
 function fillForm(s) {
+  document.getElementById('fPool').value = '';
+  fillPoolSelect(s.startDate);
   setType(s.type);
-  setRec(s.recurrence);
   setColor(s.color);
   document.getElementById('fTitle').value = s.title || '';
   document.getElementById('fPlace').value = s.place || '';
   document.getElementById('fBlog').value = s.blogUser || '';
   document.getElementById('fTime').value = s.time || '';
+  document.getElementById('fLanes').value = s.lanes || '';
+  document.getElementById('fMeeting').value = s.meeting || '';
+  document.getElementById('fNote').value = s.note || '';
   document.getElementById('fStart').value = s.startDate;
   document.getElementById('fEnd').value = s.endDate || s.startDate;
-}
-
-function renderExistingList(dateStr) {
-  const box = document.getElementById('existingList');
-  box.innerHTML = '';
-  const items = schedulesOnDate(dateStr);
-  items.forEach(s => {
-    const eff = effective(s, dateStr);
-    const row = document.createElement('div');
-    row.className = 'existing-item';
-    const sw = document.createElement('span');
-    sw.className = 'existing-swatch';
-    sw.style.background = eff.color;
-    row.appendChild(sw);
-    const label = document.createElement('span');
-    const kind = eff.type === 'event' ? 'イベント' : '練習';
-    const name = eff.type === 'event' ? (eff.title || '(無題)') : (eff.place || '練習');
-    label.textContent = kind + '：' + name + (s.recurrence === 'weekly' ? '（毎週）' : '');
-    row.appendChild(label);
-    row.addEventListener('click', function () { openModalForEdit(eff, dateStr); });
-    box.appendChild(row);
-  });
 }
 
 function showModal(on) {
@@ -658,56 +928,9 @@ function setType(type) {
     b.classList.toggle('active', b.dataset.type === type);
   });
   document.getElementById('eventFields').style.display = type === 'event' ? 'block' : 'none';
-  document.getElementById('practiceFields').style.display = type === 'practice' ? 'block' : 'none';
-  updateDateFields();
-}
-
-function setRec(rec) {
-  modal.rec = rec;
-  document.querySelectorAll('#recSeg .seg-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.rec === rec);
-  });
-  updateDateFields();
-}
-
-function updateDateFields() {
-  const weekly = modal.rec === 'weekly';
-
-  const showEnd = (modal.type === 'event' && !weekly);
-  document.getElementById('endWrap').style.display = showEnd ? 'block' : 'none';
-  document.getElementById('weeklyHint').style.display = weekly ? 'block' : 'none';
-  document.getElementById('startLabel').textContent = weekly ? '開始日（この曜日で毎週）' : '日付';
-}
-
-function setScope(scope) {
-  modal.scope = scope;
-  document.querySelectorAll('#scopeSeg .seg-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.scope === scope);
-  });
-
-  if (state.editMaster) {
-    fillForm(scope === 'day' ? effective(state.editMaster, state.editDate) : state.editMaster);
-  }
-  updateScopeUI();
-}
-
-function updateScopeUI() {
-  const weeklyEdit = !!state.editing && state.editIsWeekly;
-  document.getElementById('scopeField').style.display = weeklyEdit ? 'block' : 'none';
-
-  const dayMode = weeklyEdit && modal.scope === 'day';
-  document.getElementById('typeSeg').closest('.field').style.display = dayMode ? 'none' : 'block';
-  document.getElementById('recSeg').closest('.field').style.display = dayMode ? 'none' : 'block';
-  document.getElementById('dateFields').style.display = dayMode ? 'none' : 'flex';
-
-  const note = document.getElementById('dayTargetNote');
-  if (dayMode) {
-    note.style.display = 'block';
-    note.textContent = '対象日: ' + state.editDate + '（この日だけ変更／他の週はそのまま）';
-  } else {
-    note.style.display = 'none';
-    updateDateFields();
-  }
+  document.getElementById('lanesField').style.display = type === 'practice' ? 'block' : 'none';
+  document.getElementById('poolField').style.display = type === 'practice' ? 'block' : 'none';
+  document.getElementById('endWrap').style.display = type === 'event' ? 'block' : 'none';
 }
 
 function setColor(color) {
@@ -718,11 +941,11 @@ function setColor(color) {
   });
 }
 
-// ===== 合言葉と書き込み =====
+// ===== パスワードと書き込み =====
 
-let passDone = null; // 合言葉の入力画面が閉じたときに呼ぶ
+let passDone = null; // パスワードの入力画面が閉じたときに呼ぶ
 
-/** 合言葉を入力してもらう。正しければ true、キャンセルなら false。 */
+/** パスワードを入力してもらう。正しければ true、キャンセルなら false。 */
 function askPassphrase(message) {
   document.getElementById('passInput').value = '';
   document.getElementById('passError').textContent = message || '';
@@ -751,7 +974,7 @@ async function submitPassphrase(e) {
   } catch (err) {
     const wrong = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found',
                    'auth/invalid-login-credentials', 'auth/missing-password'];
-    if (wrong.includes(err.code)) errorEl.textContent = '合言葉が違います。';
+    if (wrong.includes(err.code)) errorEl.textContent = 'パスワードが違います。';
     else if (err.code === 'auth/too-many-requests') errorEl.textContent = '間違いが続いたため、一時的に止められています。しばらく待ってからお試しください。';
     else errorEl.textContent = '確認できませんでした。通信環境を確認して、もう一度お試しください。';
   } finally {
@@ -761,14 +984,20 @@ async function submitPassphrase(e) {
 
 let writing = false;
 
-/** 合言葉を確かめてから書き込み、終わったら予定を読み直す。失敗しても入力内容は残す。 */
+/** パスワードを確かめてから書き込み、終わったら予定を読み直す。成功したら true。失敗しても入力内容は残す。 */
+/** パスワードが変わるなどして、編集できなくなったときのエラーか */
+function isExpired(err) {
+  return ['permission-denied', 'unauthenticated', 'auth/user-token-expired',
+          'auth/user-not-found', 'auth/user-disabled'].includes(err.code);
+}
+
 async function runWrite(label, write) {
   if (writing) return;
   writing = true;
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (!(await store.isEditor())) {
-        const message = attempt ? '合言葉が変更されています。新しい合言葉を入力してください。' : '';
+        const message = attempt ? 'パスワードが変更されています。新しいパスワードを入力してください。' : '';
         if (!(await askPassphrase(message))) return;
       }
       showLoading(true);
@@ -776,7 +1005,7 @@ async function runWrite(label, write) {
         await write();
         showModal(false);
         await reload();
-        return;
+        return true;
       } catch (err) {
         console.error(err);
         if (err.code === 'conflict') {
@@ -785,10 +1014,10 @@ async function runWrite(label, write) {
           await reload();
           return;
         }
-        const expired = ['permission-denied', 'unauthenticated', 'auth/user-token-expired',
-                         'auth/user-not-found', 'auth/user-disabled'].includes(err.code);
+        const expired = isExpired(err);
         if (expired && attempt === 0) {
-          await store.lock(); // 合言葉が変わった可能性があるので、もう一度だけ入力してもらう
+          await store.lock();
+          // パスワードが変わった可能性があるので、もう一度だけ入力してもらう
           continue;
         }
         if (err.code === 'timeout') {
@@ -808,45 +1037,38 @@ async function runWrite(label, write) {
   }
 }
 
+function readExtraFields() {
+  return {
+    lanes: document.getElementById('fLanes').value,
+    meeting: document.getElementById('fMeeting').value,
+    note: document.getElementById('fNote').value
+  };
+}
+
 function saveModal() {
-
-  if (state.editing && state.editIsWeekly && modal.scope === 'day') {
-    const ov = {
-      masterId: state.editing,
-      date: state.editDate,
-      title: document.getElementById('fTitle').value,
-      place: document.getElementById('fPlace').value,
-      blogUser: document.getElementById('fBlog').value,
-      time: document.getElementById('fTime').value,
-      color: modal.color,
-      hidden: false
-    };
-    const rev = state.editOverrideRev;
-    runWrite('保存', () => store.saveOverride(ov, rev));
-    return;
-  }
-
   const start = document.getElementById('fStart').value;
   if (!start) { alert('日付を入力してください'); return; }
 
   let end = start;
-  if (modal.type === 'event' && modal.rec === 'none') {
+  if (modal.type === 'event') {
     end = document.getElementById('fEnd').value || start;
     if (end < start) { alert('終了日は開始日以降にしてください'); return; }
     if (parseYmd(end) > addDays(parseYmd(start), 730)) { alert('期間は2年以内にしてください'); return; }
   }
 
+  const before = state.schedules.find(s => s.id === state.editing) || {};
   const rec = {
     id: state.editing || '',
+    bulk: !!before.bulk,
     type: modal.type,
     title: document.getElementById('fTitle').value,
     place: document.getElementById('fPlace').value,
     blogUser: document.getElementById('fBlog').value,
     time: document.getElementById('fTime').value,
     color: modal.color,
-    recurrence: modal.rec,
     startDate: start,
-    endDate: end
+    endDate: end,
+    ...readExtraFields()
   };
 
   const rev = state.editRev;
@@ -856,28 +1078,9 @@ function saveModal() {
 function deleteCurrent() {
   if (!state.editing) return;
 
-  if (state.editIsWeekly && modal.scope === 'day') {
-    if (!confirm('この日だけ非表示にしますか？（他の週の予定は残ります）')) return;
-    const hidden = {
-      masterId: state.editing, date: state.editDate,
-      title: '', place: '', blogUser: '', time: '', color: '', hidden: true
-    };
-    const ovRev = state.editOverrideRev;
-    runWrite('更新', () => store.saveOverride(hidden, ovRev));
-    return;
-  }
-
-  const msg = state.editIsWeekly ? 'この毎週予定を全て削除しますか？' : 'この予定を削除しますか？';
-  if (!confirm(msg)) return;
+  if (!confirm('この予定を削除しますか？')) return;
   const id = state.editing, rev = state.editRev;
   runWrite('削除', () => store.deleteSchedule(id, rev));
-}
-
-function revertOverride() {
-  if (!state.editing || !state.editDate) return;
-  if (!confirm('この日を毎週の初期設定に戻しますか？')) return;
-  const id = state.editing, date = state.editDate, rev = state.editOverrideRev;
-  runWrite('取り消し', () => store.deleteOverride(id, date, rev));
 }
 
 function closeExport() {
@@ -913,18 +1116,21 @@ function bindEvents() {
   document.getElementById('prevMonth').addEventListener('click', () => changeMonth(-1));
   document.getElementById('nextMonth').addEventListener('click', () => changeMonth(1));
   document.getElementById('todayBtn').addEventListener('click', goToday);
-  document.getElementById('reloadBtn').addEventListener('click', reload);
+  document.getElementById('reloadBtn').addEventListener('click', reloadAll);
+  document.getElementById('lockBtn').addEventListener('click', lockEditor);
+  document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
+  // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）
+  document.getElementById('backBtn').addEventListener('click', () => location.replace('#blog'));
+  window.addEventListener('hashchange', showView);
 
   // 別の画面から戻ってきたときは、自動で最新にする（編集中は除く）
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && !writing &&
-        !document.querySelector('.modal-overlay.show')) reload();
+        !document.querySelector('.modal-overlay.show')) reloadAll();
   });
 
   document.getElementById('passForm').addEventListener('submit', submitPassphrase);
-  document.getElementById('passCloseBtn').addEventListener('click', () => closePassphrase(false));
   document.getElementById('passCancelBtn').addEventListener('click', () => closePassphrase(false));
-  document.getElementById('addSameDayBtn').addEventListener('click', () => openModalForAdd(state.editDate));
 
   document.getElementById('jpgBtn').addEventListener('click', exportJpg);
   document.getElementById('exportCloseBtn').addEventListener('click', closeExport);
@@ -933,11 +1139,16 @@ function bindEvents() {
     if (e.target === this) closeExport();
   });
 
+  document.getElementById('writeBtn').href = BLOG_WRITE_URL;
+  document.getElementById('missingCloseBtn').addEventListener('click', closeMissing);
+  document.getElementById('missingOverlay').addEventListener('click', function (e) {
+    if (e.target === this) closeMissing();
+  });
+
   document.getElementById('modalCloseBtn').addEventListener('click', () => showModal(false));
   document.getElementById('cancelBtn').addEventListener('click', () => showModal(false));
   document.getElementById('saveBtn').addEventListener('click', saveModal);
   document.getElementById('deleteBtn').addEventListener('click', deleteCurrent);
-  document.getElementById('revertBtn').addEventListener('click', revertOverride);
   document.getElementById('modalOverlay').addEventListener('click', function (e) {
     if (e.target === this) showModal(false);
   });
@@ -945,16 +1156,18 @@ function bindEvents() {
   document.querySelectorAll('#typeSeg .seg-btn').forEach(b => {
     b.addEventListener('click', () => setType(b.dataset.type));
   });
-  document.querySelectorAll('#recSeg .seg-btn').forEach(b => {
-    b.addEventListener('click', () => setRec(b.dataset.rec));
-  });
-  document.querySelectorAll('#scopeSeg .seg-btn').forEach(b => {
-    b.addEventListener('click', () => setScope(b.dataset.scope));
-  });
+  // 日付を変えたら、その曜日のプールが上に来るように並べ直す
+  document.getElementById('fStart').addEventListener('change', function () { fillPoolSelect(this.value); });
 
   document.getElementById('fColor').addEventListener('input', function () { setColor(this.value); });
 }
 
 initColorPresets();
+initEditor({
+  state, store, make, dateLabel, blogName, runWrite, notify, changeMonth, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
+  cells: buildMonthCells,
+  refresh: () => renderEditor(state.sub)
+});
 bindEvents();
 goToday();
+refreshEditor();

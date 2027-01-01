@@ -8,5 +8,20 @@ export const FIREBASE_CONFIG = {
   appId: '1:868330139328:web:b7abd69ae49b7435244725'
 };
 
-// 編集用アカウントを区別するための架空のアドレス。合言葉（パスワード）はここに書かないこと。
+// 編集用アカウントを区別するための架空のアドレス。パスワードはここに書かないこと。
 export const EDITOR_EMAIL = 'swim-editor@example.com';
+
+// 部のブログのURL。空のあいだは「ブログを見る」ボタンを表示しない。
+export const BLOG_URL = 'https://kpumswim.jugem.jp/';
+
+// 「ブログを書く」で開く、ブログの管理者ページ
+export const BLOG_WRITE_URL = 'https://kpumswim.jugem.jp/manage/';
+
+// ブログに記事がある練習日の一覧（.github/workflows/blog-posts.yml が自動で作り直す）
+export const POSTS_URL = 'https://raw.githubusercontent.com/yu10awokud/swim-calendar/blog-data/blog-posts.json';
+
+// ブログの担当回数と提出状況を数え始める日（これより前の練習は対象にしない）
+export const BLOG_FROM = '2026-09-01';
+
+// ブログの担当回数を数え始める月（幹部交代の月）。ここから1年ごとに区切る
+export const YEAR_START = 9;

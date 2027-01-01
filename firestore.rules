@@ -1,6 +1,8 @@
 rules_version = '2';
 
-// 閲覧は誰でもできる。追加・編集・削除は、合言葉でログインした編集用アカウントだけができる。
+// 予定と、部員の名前（担当実績の表に使う）は誰でも見られる。
+// プール・曜日・部員の登録内容（回生・性別・学科など）を見ることと、追加・編集・削除は、
+// パスワードでログインした編集用アカウントだけができる。
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -18,9 +20,19 @@ service cloud.firestore {
       return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
+    // コース・集合・備考（無くてもよい）
+    function validExtra(d) {
+      return isText(d.get('lanes', ''), 200)
+        && isText(d.get('meeting', ''), 200)
+        && isText(d.get('note', ''), 1000);
+    }
+
     function validSchedule(d) {
       return d.keys().hasOnly(['title', 'startDate', 'endDate', 'color', 'type', 'place',
-                               'blogUser', 'time', 'recurrence', 'weekday', 'months', 'updatedAt'])
+                               'blogUser', 'time', 'recurrence', 'weekday', 'months', 'updatedAt',
+                               'lanes', 'meeting', 'note', 'poolId', 'bulk'])
+        && validExtra(d)
+        && isText(d.get('poolId', ''), 100) && d.get('bulk', false) is bool
         && isText(d.title, 200) && isText(d.place, 200)
         && isText(d.blogUser, 200) && isText(d.time, 500)
         && isDate(d.startDate) && isDate(d.endDate) && d.startDate <= d.endDate
@@ -34,7 +46,9 @@ service cloud.firestore {
 
     function validOverride(d, id) {
       return d.keys().hasOnly(['masterId', 'date', 'title', 'place', 'blogUser',
-                               'time', 'color', 'hidden', 'updatedAt'])
+                               'time', 'color', 'hidden', 'updatedAt',
+                               'lanes', 'meeting', 'note'])
+        && validExtra(d)
         && isText(d.masterId, 100) && isDate(d.date)
         && id == d.masterId + '_' + d.date
         && isText(d.title, 200) && isText(d.place, 200)
@@ -44,12 +58,73 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    function validPool(d) {
+      return d.keys().hasOnly(['name', 'time', 'lanes', 'meeting', 'note', 'color', 'order', 'updatedAt'])
+        && validExtra(d)
+        && isText(d.name, 100) && d.name.size() > 0 && isText(d.time, 500)
+        && d.color.matches('^#[0-9a-fA-F]{6}$')
+        && d.order is number
+        && d.updatedAt == request.time;
+    }
+
+    function validWeekday(d, dow) {
+      return dow.matches('^[0-6]$')
+        && d.keys().hasOnly(['pools', 'blog', 'updatedAt'])
+        && d.pools is list && d.pools.size() <= 30
+        && d.blog is bool
+        && d.updatedAt == request.time;
+    }
+
+    function validMember(d) {
+      return d.keys().hasOnly(['name', 'grade', 'sex', 'dept', 'role', 'status', 'blog', 'order', 'updatedAt'])
+        && isText(d.name, 50) && d.name.size() > 0
+        && (d.grade == null || (d.grade is int && d.grade >= 1 && d.grade <= 6))
+        && isText(d.sex, 20) && isText(d.dept, 20) && isText(d.role, 20)
+        && d.status in ['active', 'retired']
+        && d.blog is bool
+        && d.order is number
+        && d.updatedAt == request.time;
+    }
+
+    function validRoster(d) {
+      return d.keys().hasOnly(['active', 'former', 'updatedAt'])
+        && d.active is list && d.active.size() <= 300
+        && d.former is list && d.former.size() <= 300
+        && d.updatedAt == request.time;
+    }
+
+    match /pools/{id} {
+      allow read, delete: if isEditor();
+      allow create, update: if isEditor() && validPool(request.resource.data);
+    }
+
+    match /weekdays/{dow} {
+      allow read: if isEditor();
+      allow create, update: if isEditor() && validWeekday(request.resource.data, dow);
+    }
+
+    match /members/{id} {
+      allow read, delete: if isEditor();
+      allow create, update: if isEditor() && validMember(request.resource.data);
+    }
+
+    match /public/{id} {
+      allow read: if true;
+      allow create, update: if isEditor() && id == 'roster' && validRoster(request.resource.data);
+    }
+
+    // 以前の「毎週の予定」の控え。追加だけでき、変更・削除はできない
+    match /backup/{id} {
+      allow read, create: if isEditor();
+    }
+
     match /schedules/{id} {
       allow read: if true;
       allow create, update: if isEditor() && validSchedule(request.resource.data);
       allow delete: if isEditor();
     }
 
+    // 以前の「毎週の予定」を、その日だけ変更した内容（今は使っていない）
     match /overrides/{id} {
       allow read: if true;
       allow create, update: if isEditor() && validOverride(request.resource.data, id);

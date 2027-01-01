@@ -2,14 +2,21 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <title>部活カレンダー</title>
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
-<body>
+<body data-view="home">
+  <nav class="tabs" aria-label="画面の切り替え">
+    <a href="#blog" data-tab="blog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h10l4 4v13H5z"/><path d="M8.5 11h7M8.5 15h7"/></svg><span>ブログ</span></a>
+    <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4.5l8 7"/><path d="M6.5 10v9.5h11V10"/></svg><span>ホーム</span></a>
+    <a href="#edit" data-tab="edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 19.5 1-4.5L16 4.5l3.5 3.5L9 18.5z"/><path d="m13.5 7 3.5 3.5"/></svg><span>編集者用</span></a>
+  </nav>
+
   <div id="app">
 
+    <button id="backBtn" class="back-btn"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>担当一覧へ戻る</button>
     <header class="cal-header">
       <div class="cal-toolbar">
         <button id="prevMonth" class="nav-btn" aria-label="前の月">‹</button>
@@ -18,7 +25,10 @@
         <button id="reloadBtn" class="ghost-btn">更新</button>
 
         <button id="jpgBtn" class="ghost-btn">JPG出力</button>
+        <button id="lockBtn" class="ghost-btn">編集を終了</button>
+        <button id="recordsBtn" class="ghost-btn">担当実績</button>
       </div>
+      <h2 id="recordsTitle">担当実績</h2>
       <div class="cal-titlebar">
         <span class="mnum" id="monthNum">–</span>
         <span class="mname" id="monthName">–</span>
@@ -31,6 +41,18 @@
       <button id="retryBtn" class="ghost-btn">再試行</button>
     </div>
 
+    <div id="editorTabs" class="seg editor-tabs" role="group" aria-label="編集する内容">
+      <button type="button" class="seg-btn" data-sub="calendar">個別登録</button>
+      <button type="button" class="seg-btn" data-sub="pool">一括登録</button>
+      <button type="button" class="seg-btn" data-sub="blog">ブログ</button>
+      <button type="button" class="seg-btn" data-sub="master">マスタ</button>
+    </div>
+    <section id="editorView" class="editor-view"></section>
+
+    <section id="blogView" class="blog-view"></section>
+
+    <div id="calendarView" class="layout">
+    <div class="cal-main">
     <div class="weekdays">
       <div class="wd-sun">日 Sun</div>
       <div>月 Mon</div>
@@ -42,6 +64,11 @@
     </div>
 
     <div id="calendar" class="calendar"></div>
+    </div>
+
+    <section id="detail" class="detail" aria-live="polite"></section>
+    </div>
+
   </div>
 
   <div id="modalOverlay" class="modal-overlay">
@@ -51,19 +78,7 @@
         <button id="modalCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
       </div>
 
-      <button type="button" id="addSameDayBtn" class="ghost-btn add-same-day" style="display:none;">＋ この日に予定を追加</button>
-      <div id="existingList" class="existing-list"></div>
-
       <div class="form">
-
-        <div class="field" id="scopeField" style="display:none;">
-          <label>変更する範囲</label>
-          <div class="seg" id="scopeSeg">
-            <button type="button" class="seg-btn active" data-scope="day">この日だけ</button>
-            <button type="button" class="seg-btn" data-scope="all">毎週すべて</button>
-          </div>
-          <p class="hint" id="scopeHint">※「この日だけ」なら、他の週のブログ担当などはそのまま残ります</p>
-        </div>
 
         <div class="field">
           <label>種別</label>
@@ -75,44 +90,45 @@
 
         <div id="eventFields">
           <div class="field">
-            <label>タイトル（例：夏合宿 / 県大会）</label>
+            <label for="fTitle">タイトル（例：夏合宿 / 県大会）</label>
             <input type="text" id="fTitle" placeholder="予定名">
           </div>
         </div>
 
-        <div id="practiceFields">
-          <div class="field">
-            <label>場所（例：アクアリーナ）</label>
-            <input type="text" id="fPlace" placeholder="場所">
-          </div>
-          <div class="field">
-            <label>ブログ担当（例：山本）</label>
-            <input type="text" id="fBlog" placeholder="担当者">
-          </div>
-          <div class="field">
-            <label>時間（例：7:20〜9:30／2部練は改行で2行）</label>
-            <textarea id="fTime" rows="2" placeholder="7:20〜9:30&#10;（2部練は改行して2行目に）"></textarea>
-          </div>
+        <div class="field" id="poolField">
+          <label for="fPool">マスタから選ぶ</label>
+          <select id="fPool" class="select"></select>
         </div>
 
         <div class="field">
-          <label>繰り返し</label>
-          <div class="seg" id="recSeg">
-            <button type="button" class="seg-btn active" data-rec="none">単発</button>
-            <button type="button" class="seg-btn" data-rec="weekly">毎週</button>
-          </div>
-          <p class="hint" id="weeklyHint">※ 毎週：開始日の曜日に、以降ずっと表示されます</p>
+          <label for="fPlace">場所（例：アクアリーナ）</label>
+          <input type="text" id="fPlace" placeholder="場所">
         </div>
-
-        <p class="day-target" id="dayTargetNote" style="display:none;"></p>
+        <div class="field">
+          <label for="fTime">時間（例：7:20〜9:30／2部練は改行で2行）</label>
+          <textarea id="fTime" rows="2" placeholder="7:20〜9:30"></textarea>
+        </div>
+        <div class="field" id="lanesField">
+          <label for="fLanes">コース（例：3コース / 4・5コース）</label>
+          <input type="text" id="fLanes" placeholder="コース数やコース番号">
+        </div>
+        <div class="field">
+          <label for="fMeeting">集合（例：1階ロビーに18:45）</label>
+          <input type="text" id="fMeeting" placeholder="集合場所と時間">
+        </div>
+        <input type="hidden" id="fBlog">
+        <div class="field">
+          <label for="fNote">備考（持ち物・連絡事項など）</label>
+          <textarea id="fNote" rows="2"></textarea>
+        </div>
 
         <div class="field two-col" id="dateFields">
           <div>
-            <label id="startLabel">日付</label>
+            <label for="fStart">日付</label>
             <input type="date" id="fStart">
           </div>
           <div id="endWrap">
-            <label>終了日（複数日イベント用）</label>
+            <label for="fEnd">終了日（複数日イベント用）</label>
             <input type="date" id="fEnd">
           </div>
         </div>
@@ -128,7 +144,6 @@
 
       <div class="modal-footer">
         <button id="deleteBtn" class="danger-btn" style="display:none;">削除</button>
-        <button id="revertBtn" class="ghost-btn" style="display:none;">初期設定に戻す</button>
         <span class="spacer"></span>
         <button id="cancelBtn" class="ghost-btn">キャンセル</button>
         <button id="saveBtn" class="primary-btn">保存</button>
@@ -153,18 +168,56 @@
     </div>
   </div>
 
+  <div id="masterOverlay" class="modal-overlay">
+    <form id="masterForm" class="modal" novalidate>
+      <div class="modal-head">
+        <h3 id="masterTitle"></h3>
+        <button type="button" id="masterCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="form">
+        <div id="poolFields">
+          <div class="field"><label for="mName">名前</label><input type="text" id="mName"></div>
+          <div class="field"><label for="mTime">時間（例：19:00〜20:30）</label><textarea id="mTime" rows="2"></textarea></div>
+          <div class="field"><label for="mLanes">コース（例：3コース / 4・5コース）</label><input type="text" id="mLanes"></div>
+          <div class="field"><label for="mMeeting">集合（例：1階ロビーに18:45）</label><input type="text" id="mMeeting"></div>
+          <div class="field"><label for="mNote">備考</label><textarea id="mNote" rows="2"></textarea></div>
+          <div class="field"><label>色</label><div id="mColors" class="presets"></div></div>
+        </div>
+        <div id="weekdayFields">
+          <ul id="wdList" class="rows"></ul>
+          <div class="field"><label for="wdAdd">プールを加える</label><select id="wdAdd" class="select"></select></div>
+          <div class="field"><label class="check"><input type="checkbox" id="wdBlog">ブログ担当を前もって決める曜日</label></div>
+        </div>
+        <div id="memberFields">
+          <div class="field">
+            <label for="mMember" id="mMemberLabel">名前</label>
+            <textarea id="mMember" rows="4"></textarea>
+          </div>
+          <div class="field"><label>状態</label><div class="seg" data-field="status"><button type="button" class="seg-btn" data-value="active">現役</button><button type="button" class="seg-btn" data-value="retired">引退</button></div></div>
+          <div class="field"><label for="mGrade">回生</label><select id="mGrade" class="select"><option value="">登録なし</option><option value="1">1回生</option><option value="2">2回生</option><option value="3">3回生</option><option value="4">4回生</option><option value="5">5回生</option><option value="6">6回生</option></select></div>
+          <div class="field"><label>性別</label><div class="seg" data-field="sex" data-optional><button type="button" class="seg-btn" data-value="m">男</button><button type="button" class="seg-btn" data-value="f">女</button></div></div>
+          <div class="field"><label>学科</label><div class="seg" data-field="dept" data-optional><button type="button" class="seg-btn" data-value="medicine">医学科</button><button type="button" class="seg-btn" data-value="nursing">看護学科</button></div></div>
+          <div class="field"><label>役割</label><div class="seg" data-field="role" data-optional><button type="button" class="seg-btn" data-value="player">プレイヤー</button><button type="button" class="seg-btn" data-value="manager">マネージャー</button></div></div>
+          <div class="field" id="blogTarget"><label>ブログ担当の自動割り当て</label><div class="seg" data-field="blog"><button type="button" class="seg-btn" data-value="yes">対象</button><button type="button" class="seg-btn" data-value="no">対象外</button></div></div>
+        </div>
+      </div>
+      <p id="masterError" class="pass-error" role="alert"></p>
+      <div class="modal-footer">
+        <button type="button" id="masterDeleteBtn" class="danger-btn">削除</button>
+        <span class="spacer"></span>
+        <button type="button" id="masterCancelBtn" class="ghost-btn">キャンセル</button>
+        <button type="submit" class="primary-btn">保存</button>
+      </div>
+    </form>
+  </div>
+
   <div id="passOverlay" class="modal-overlay">
     <form id="passForm" class="modal pass-modal">
       <div class="modal-head">
-        <h3>合言葉を入力してください</h3>
-        <button type="button" id="passCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+        <h3 id="passTitle">パスワードを入力してください</h3>
       </div>
-      <p class="hint">予定の追加・編集・削除に必要です。この端末では次回から省略されます。</p>
-      <div class="field">
-        <label for="passInput">合言葉</label>
-        <input type="password" id="passInput" autocomplete="current-password" required>
-        <p id="passError" class="pass-error" role="alert"></p>
-      </div>
+      <input type="password" id="passInput" aria-labelledby="passTitle" autocomplete="current-password" required>
+      <p id="passError" class="pass-error" role="alert"></p>
       <div class="modal-footer">
         <span class="spacer"></span>
         <button type="button" id="passCancelBtn" class="ghost-btn">キャンセル</button>
@@ -173,8 +226,19 @@
     </form>
   </div>
 
+  <div id="missingOverlay" class="modal-overlay">
+    <div class="modal missing-modal" role="dialog" aria-modal="true" aria-labelledby="missingTitle">
+      <div class="modal-head">
+        <h3 id="missingTitle">ブログ未提出</h3>
+        <button type="button" id="missingCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <ul id="missingList" class="missing-list"></ul>
+      <a id="writeBtn" class="primary-btn" target="_blank" rel="noopener">ブログを書く</a>
+    </div>
+  </div>
+
   <div id="loading" class="loading">処理中...</div>
 
-  <script type="module" src="js/app.js?v=2"></script>
+  <script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>
