@@ -451,15 +451,12 @@ function buildMissing() {
   }
 
   const box = make(text ? 'div' : 'button', text ? 'missing' : 'missing is-alert');
-  const head = make('span', 'missing-head');
-  head.appendChild(make('span', 'missing-label', 'ブログ未提出'));
-  box.appendChild(head);
+  box.appendChild(make('span', 'missing-label', 'ブログ未提出'));
   if (text) {
     box.appendChild(make('span', 'missing-note', text));
     return box;
   }
   box.type = 'button';
-  head.appendChild(make('span', 'missing-tap', 'タップして割り当てを確認'));
   box.appendChild(make('span', 'missing-names', [...people.keys()].join('・')));
   box.addEventListener('click', () => showMissing(people));
   return box;
