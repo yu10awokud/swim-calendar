@@ -2,7 +2,7 @@ import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL } from './config.js';
-import { initEditor, loadMasters, renderEditor } from './editor.js';
+import { initEditor, loadMasters, renderEditor, fillPoolSelect } from './editor.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
@@ -23,12 +23,7 @@ const state = {
   selected: '',          // 詳細を表示している日
   isEditor: false,       // この端末でパスワードを入力済みか
   editing: null,
-  editMaster: null,
-  editDate: null,
-  editIsWeekly: false,
-  editHasOverride: false,
-  editRev: null,         // 編集を始めた時点の予定の版
-  editOverrideRev: null  // 編集を始めた時点の「この日だけ」の版
+  editRev: null          // 編集を始めた時点の予定の版
 };
 
 let notifyTimer = null;
@@ -365,7 +360,7 @@ function buildDetailCard(s, dateStr) {
   if (canEdit()) {
     const edit = make('button', 'ghost-btn detail-edit', '編集');
     edit.type = 'button';
-    edit.addEventListener('click', () => openModalForEdit(s, dateStr));
+    edit.addEventListener('click', () => openModalForEdit(s));
     head.appendChild(edit);
   }
   return card;
@@ -759,26 +754,19 @@ function showExportPreview_(dataUrl, name) {
 }
 
 const modal = {
-  overlay: null, title: null, type: 'practice', rec: 'none', color: PRESET_COLORS[0],
-  scope: 'day'
+  overlay: null, title: null, type: 'practice', color: PRESET_COLORS[0]
 };
 
 function openModalForAdd(dateStr) {
   state.editing = null;
-  state.editMaster = null;
-  state.editDate = dateStr;
-  state.editIsWeekly = false;
-  state.editHasOverride = false;
   state.editRev = null;
-  state.editOverrideRev = null;
   document.getElementById('modalTitle').textContent = '予定を追加';
   document.getElementById('deleteBtn').style.display = 'none';
-  document.getElementById('revertBtn').style.display = 'none';
 
   setType('practice');
-  setRec('none');
   setColor(PRESET_COLORS[0]);
   document.getElementById('fPool').value = '';
+  fillPoolSelect(dateStr);
   document.getElementById('fTitle').value = '';
   document.getElementById('fPlace').value = '';
   document.getElementById('fBlog').value = '';
@@ -789,37 +777,25 @@ function openModalForAdd(dateStr) {
   document.getElementById('fStart').value = dateStr;
   document.getElementById('fEnd').value = dateStr;
 
-  updateScopeUI();
   showModal(true);
 }
 
-function openModalForEdit(s, dateStr) {
-
+function openModalForEdit(s) {
   const master = state.schedules.filter(function (x) { return x.id === s.id; })[0] || s;
   state.editing = s.id;
-  state.editMaster = master;
-  state.editDate = dateStr || s.startDate;
-  state.editIsWeekly = (master.recurrence === 'weekly');
-  state.editHasOverride = state.editIsWeekly && !!getOverride(s.id, state.editDate);
-
-  const ov = getOverride(s.id, state.editDate);
   state.editRev = master._rev;
-  state.editOverrideRev = ov ? ov._rev : null;
 
   document.getElementById('modalTitle').textContent = '予定を編集';
   document.getElementById('deleteBtn').style.display = 'inline-block';
 
-  document.getElementById('revertBtn').style.display = state.editHasOverride ? 'inline-block' : 'none';
-
-  setScope(state.editIsWeekly ? 'day' : 'all');
-
+  fillForm(master);
   showModal(true);
 }
 
 function fillForm(s) {
   document.getElementById('fPool').value = '';
+  fillPoolSelect(s.startDate);
   setType(s.type);
-  setRec(s.recurrence);
   setColor(s.color);
   document.getElementById('fTitle').value = s.title || '';
   document.getElementById('fPlace').value = s.place || '';
@@ -844,55 +820,7 @@ function setType(type) {
   document.getElementById('eventFields').style.display = type === 'event' ? 'block' : 'none';
   document.getElementById('lanesField').style.display = type === 'practice' ? 'block' : 'none';
   document.getElementById('poolField').style.display = type === 'practice' ? 'block' : 'none';
-  updateDateFields();
-}
-
-function setRec(rec) {
-  modal.rec = rec;
-  document.querySelectorAll('#recSeg .seg-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.rec === rec);
-  });
-  updateDateFields();
-}
-
-function updateDateFields() {
-  const weekly = modal.rec === 'weekly';
-
-  const showEnd = (modal.type === 'event' && !weekly);
-  document.getElementById('endWrap').style.display = showEnd ? 'block' : 'none';
-  document.getElementById('weeklyHint').style.display = weekly ? 'block' : 'none';
-  document.getElementById('startLabel').textContent = weekly ? '開始日（この曜日で毎週）' : '日付';
-}
-
-function setScope(scope) {
-  modal.scope = scope;
-  document.querySelectorAll('#scopeSeg .seg-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.scope === scope);
-  });
-
-  if (state.editMaster) {
-    fillForm(scope === 'day' ? effective(state.editMaster, state.editDate) : state.editMaster);
-  }
-  updateScopeUI();
-}
-
-function updateScopeUI() {
-  const weeklyEdit = !!state.editing && state.editIsWeekly;
-  document.getElementById('scopeField').style.display = weeklyEdit ? 'block' : 'none';
-
-  const dayMode = weeklyEdit && modal.scope === 'day';
-  document.getElementById('typeSeg').closest('.field').style.display = dayMode ? 'none' : 'block';
-  document.getElementById('recSeg').closest('.field').style.display = dayMode ? 'none' : 'block';
-  document.getElementById('dateFields').style.display = dayMode ? 'none' : 'flex';
-
-  const note = document.getElementById('dayTargetNote');
-  if (dayMode) {
-    note.style.display = 'block';
-    note.textContent = '対象日: ' + state.editDate + '（この日だけ変更／他の週はそのまま）';
-  } else {
-    note.style.display = 'none';
-    updateDateFields();
-  }
+  document.getElementById('endWrap').style.display = type === 'event' ? 'block' : 'none';
 }
 
 function setColor(color) {
@@ -1003,33 +931,11 @@ function readExtraFields() {
 }
 
 function saveModal() {
-
-  if (state.editing && state.editIsWeekly && modal.scope === 'day') {
-    const ov = {
-      masterId: state.editing,
-      date: state.editDate,
-      title: document.getElementById('fTitle').value,
-      place: document.getElementById('fPlace').value,
-      blogUser: document.getElementById('fBlog').value,
-      time: document.getElementById('fTime').value,
-      color: modal.color,
-      hidden: false
-    };
-    // 毎週の内容と同じなら保存しない（あとで毎週の内容を変えたときに、この日にも反映させるため）
-    const extra = readExtraFields();
-    EXTRA_FIELDS.forEach(f => {
-      if (extra[f] !== (state.editMaster[f] || '')) ov[f] = extra[f];
-    });
-    const rev = state.editOverrideRev;
-    runWrite('保存', () => store.saveOverride(ov, rev));
-    return;
-  }
-
   const start = document.getElementById('fStart').value;
   if (!start) { alert('日付を入力してください'); return; }
 
   let end = start;
-  if (modal.type === 'event' && modal.rec === 'none') {
+  if (modal.type === 'event') {
     end = document.getElementById('fEnd').value || start;
     if (end < start) { alert('終了日は開始日以降にしてください'); return; }
     if (parseYmd(end) > addDays(parseYmd(start), 730)) { alert('期間は2年以内にしてください'); return; }
@@ -1043,7 +949,7 @@ function saveModal() {
     blogUser: document.getElementById('fBlog').value,
     time: document.getElementById('fTime').value,
     color: modal.color,
-    recurrence: modal.rec,
+    recurrence: 'none',
     startDate: start,
     endDate: end,
     ...readExtraFields()
@@ -1056,28 +962,9 @@ function saveModal() {
 function deleteCurrent() {
   if (!state.editing) return;
 
-  if (state.editIsWeekly && modal.scope === 'day') {
-    if (!confirm('この日だけ非表示にしますか？（他の週の予定は残ります）')) return;
-    const hidden = {
-      masterId: state.editing, date: state.editDate,
-      title: '', place: '', blogUser: '', time: '', color: '', hidden: true
-    };
-    const ovRev = state.editOverrideRev;
-    runWrite('更新', () => store.saveOverride(hidden, ovRev));
-    return;
-  }
-
-  const msg = state.editIsWeekly ? 'この毎週予定を全て削除しますか？' : 'この予定を削除しますか？';
-  if (!confirm(msg)) return;
+  if (!confirm('この予定を削除しますか？')) return;
   const id = state.editing, rev = state.editRev;
   runWrite('削除', () => store.deleteSchedule(id, rev));
-}
-
-function revertOverride() {
-  if (!state.editing || !state.editDate) return;
-  if (!confirm('この日を毎週の初期設定に戻しますか？')) return;
-  const id = state.editing, date = state.editDate, rev = state.editOverrideRev;
-  runWrite('取り消し', () => store.deleteOverride(id, date, rev));
 }
 
 function closeExport() {
@@ -1137,7 +1024,6 @@ function bindEvents() {
   document.getElementById('cancelBtn').addEventListener('click', () => showModal(false));
   document.getElementById('saveBtn').addEventListener('click', saveModal);
   document.getElementById('deleteBtn').addEventListener('click', deleteCurrent);
-  document.getElementById('revertBtn').addEventListener('click', revertOverride);
   document.getElementById('modalOverlay').addEventListener('click', function (e) {
     if (e.target === this) showModal(false);
   });
@@ -1145,12 +1031,8 @@ function bindEvents() {
   document.querySelectorAll('#typeSeg .seg-btn').forEach(b => {
     b.addEventListener('click', () => setType(b.dataset.type));
   });
-  document.querySelectorAll('#recSeg .seg-btn').forEach(b => {
-    b.addEventListener('click', () => setRec(b.dataset.rec));
-  });
-  document.querySelectorAll('#scopeSeg .seg-btn').forEach(b => {
-    b.addEventListener('click', () => setScope(b.dataset.scope));
-  });
+  // 日付を変えたら、その曜日のプールが上に来るように並べ直す
+  document.getElementById('fStart').addEventListener('change', function () { fillPoolSelect(this.value); });
 
   document.getElementById('fColor').addEventListener('input', function () { setColor(this.value); });
 }

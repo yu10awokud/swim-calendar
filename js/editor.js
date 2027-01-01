@@ -5,12 +5,12 @@ const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 const PLAN_FIELDS = ['place', 'time', 'lanes', 'meeting', 'note', 'color'];
 
 let app = null;                          // app.js から受け取る関数など
-let masters = { pools: [], members: [] };
+let masters = { pools: [], members: [], weekdays: {} }; // weekdays：曜日 → プールのidを優先順に並べたもの
 const poolDrafts = {};                   // 日付 → 登録前の内容（null は「練習なし」）
 const blogDrafts = {};                   // 予定のid → 登録前の担当者
 const opened = new Set();                // 一括登録で内容を開いている日
 let showAllDays = false;
-let editingMaster = null;                // { kind: 'pool' | 'member', item }
+let editingMaster = null;                // { kind: 'pool' | 'member', item } か { kind: 'weekday', dow, ids }
 
 const $ = id => document.getElementById(id);
 
@@ -25,8 +25,9 @@ export function initEditor(deps) {
   $('masterCancelBtn').addEventListener('click', closeMaster);
   $('masterCloseBtn').addEventListener('click', closeMaster);
   $('masterOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeMaster(); });
-  document.querySelectorAll('#mWeekdays .seg-btn').forEach(b => {
-    b.addEventListener('click', () => b.classList.toggle('active'));
+  $('wdAdd').addEventListener('change', () => {
+    if ($('wdAdd').value) editingMaster.ids.push($('wdAdd').value);
+    renderWeekdayForm();
   });
   app.PRESET_COLORS.forEach(color => {
     const p = app.make('button', 'preset');
@@ -41,7 +42,6 @@ export function initEditor(deps) {
 
 export async function loadMasters() {
   masters = await app.store.loadMasters();
-  fillPoolSelect();
 }
 
 export function renderEditor(sub) {
@@ -61,18 +61,43 @@ function button(text, className, onClick) {
   return b;
 }
 
-/** プルダウン。options は [値, 表示] の配列。 */
+/** プルダウンの中身。[値, 表示] か、見出し付きの { group, options } を並べる。 */
+function addOptions(el, options) {
+  options.forEach(o => {
+    if (o.group) {
+      const g = app.make('optgroup');
+      g.label = o.group;
+      addOptions(g, o.options);
+      el.appendChild(g);
+      return;
+    }
+    const item = app.make('option', '', o[1]);
+    item.value = o[0];
+    el.appendChild(item);
+  });
+}
+
 function select(options, value, label, onChange) {
   const el = app.make('select', 'select');
   el.setAttribute('aria-label', label);
-  options.forEach(([v, text]) => {
-    const o = app.make('option', '', text);
-    o.value = v;
-    el.appendChild(o);
-  });
+  addOptions(el, options);
   el.value = value;
   el.addEventListener('change', () => onChange(el.value));
   return el;
+}
+
+/** その曜日に割り当てたプールを、優先順に返す */
+function weekdayPools(dow) {
+  return (masters.weekdays[dow] || []).map(id => masters.pools.find(p => p.id === id)).filter(Boolean);
+}
+
+/** その曜日のプールを優先順に上へ、none をはさんで、それ以外のプールを「ほかのプール」として下に並べる */
+function poolOptions(dow, none) {
+  const option = p => [p.id, p.name];
+  const own = weekdayPools(dow);
+  const others = masters.pools.filter(p => !own.includes(p)).map(option);
+  if (!own.length) return none.concat(others);
+  return own.map(option).concat(none, others.length ? [{ group: 'ほかのプール', options: others }] : []);
 }
 
 function saveBar(text, label, enabled, onClick) {
@@ -116,9 +141,9 @@ function poolRows() {
     const practice = block ? block.s : null;
     const events = c.blocks.filter(b => b.kind !== 'practice').map(b => (b.s || b.sched).title || 'イベント');
     const current = practice ? fromSchedule(practice) : null;
-    // 曜日固定のプールを最初から選んでおく（終わった日と、イベントがある日は除く）
+    // その曜日で一番優先のプールを最初から選んでおく（終わった日と、イベントがある日は除く）
     const fixed = !practice && !events.length && c.date >= today
-      ? masters.pools.find(p => p.weekdays.includes(c.dow)) : null;
+      ? weekdayPools(c.dow)[0] : null;
     const plan = c.date in poolDrafts ? poolDrafts[c.date]
       : current || (fixed && untouched ? fromPool(fixed) : null);
     let status = 'none';
@@ -193,9 +218,9 @@ function poolRow(r) {
   top.appendChild(left);
 
   // マスタにない場所で登録済みの日は、その場所も選べるようにしておく
-  const options = [['', '練習なし']].concat(masters.pools.map(p => [p.id, p.name]));
-  if (r.plan && !r.plan.poolId) options.push(['other', r.plan.place || '練習']);
-  top.appendChild(select(options, r.plan ? r.plan.poolId || 'other' : '', app.dateLabel(r.date) + 'のプール', v => {
+  const none = [['', '練習なし']];
+  if (r.plan && !r.plan.poolId) none.push(['other', r.plan.place || '練習']);
+  top.appendChild(select(poolOptions(r.dow, none), r.plan ? r.plan.poolId || 'other' : '', app.dateLabel(r.date) + 'のプール', v => {
     const chosen = masters.pools.find(p => p.id === v);
     if (!chosen) opened.delete(r.date);
     setPlan(r.date, chosen ? fromPool(chosen) : null);
@@ -324,13 +349,32 @@ function renderBlogs(box) {
 
 // ===== マスタ =====
 
-function weekdayLabel(pool) {
-  return pool.weekdays.length ? pool.weekdays.map(d => DOW[d]).join('・') + '曜' : '曜日固定なし';
-}
+const NUMBERS = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 
 function renderMasters(box) {
+  box.appendChild(app.make('h2', '', '曜日ごとのプール'));
+  box.appendChild(app.make('p', 'hint', '①が、一括登録で最初から選ばれます。'));
+  const weekdays = app.make('ul', 'rows');
+  DOW.forEach((name, dow) => {
+    const li = app.make('li', 'row');
+    const top = app.make('div', 'row-top');
+    const day = app.make('b', 'row-dow', name);
+    if (dow === 0) day.classList.add('is-sun');
+    if (dow === 6) day.classList.add('is-sat');
+    top.appendChild(day);
+    const own = weekdayPools(dow);
+    const list = app.make('span', own.length ? 'row-pools' : 'row-pools is-empty');
+    if (!own.length) list.textContent = '練習なし';
+    own.forEach((p, i) => list.appendChild(app.make('span', '', NUMBERS[i] + p.name)));
+    top.appendChild(list);
+    top.appendChild(button('編集', 'ghost-btn', () => openWeekday(dow)));
+    li.appendChild(top);
+    weekdays.appendChild(li);
+  });
+  box.appendChild(weekdays);
+
   box.appendChild(app.make('h2', '', 'プール'));
-  box.appendChild(app.make('p', 'hint', 'ここに登録した内容が、一括登録で最初から入ります。変更しても、登録済みの予定は変わりません。'));
+  box.appendChild(app.make('p', 'hint', '選んだときに入る、時間などの基本情報です。変更しても、登録済みの予定は変わりません。'));
   const pools = app.make('ul', 'rows');
   masters.pools.forEach(p => {
     const li = app.make('li', 'row');
@@ -342,7 +386,7 @@ function renderMasters(box) {
     top.appendChild(button('編集', 'ghost-btn', () => openMaster('pool', p)));
     li.appendChild(top);
     const info = app.make('div', 'row-info');
-    info.appendChild(app.make('span', 'row-text', [weekdayLabel(p), summary(p)].filter(Boolean).join('・')));
+    info.appendChild(app.make('span', 'row-text', summary(p)));
     li.appendChild(info);
     pools.appendChild(li);
   });
@@ -368,14 +412,54 @@ function pickMasterColor(color) {
   document.querySelectorAll('#mColors .preset').forEach(p => p.classList.toggle('selected', p.dataset.color === color));
 }
 
+/** 曜日ごとのプールと優先順位を編集する */
+function openWeekday(dow) {
+  editingMaster = { kind: 'weekday', dow, ids: weekdayPools(dow).map(p => p.id) };
+  $('masterTitle').textContent = DOW[dow] + '曜のプール';
+  showFields('weekdayFields');
+  $('masterDeleteBtn').style.display = 'none';
+  renderWeekdayForm();
+  $('masterOverlay').classList.add('show');
+}
+
+function renderWeekdayForm() {
+  const ids = editingMaster.ids;
+  const list = $('wdList');
+  list.innerHTML = '';
+  ids.forEach((id, i) => {
+    const name = masters.pools.find(p => p.id === id).name;
+    const swap = to => { [ids[i], ids[to]] = [ids[to], ids[i]]; renderWeekdayForm(); };
+    const li = app.make('li', 'row');
+    const top = app.make('div', 'row-top');
+    top.appendChild(app.make('span', 'row-name', NUMBERS[i] + name));
+    const up = button('↑', 'ghost-btn', () => swap(i - 1));
+    up.setAttribute('aria-label', name + 'の優先順位を上げる');
+    up.disabled = i === 0;
+    const down = button('↓', 'ghost-btn', () => swap(i + 1));
+    down.setAttribute('aria-label', name + 'の優先順位を下げる');
+    down.disabled = i === ids.length - 1;
+    const off = button('外す', 'ghost-btn', () => { ids.splice(i, 1); renderWeekdayForm(); });
+    off.setAttribute('aria-label', name + 'を外す');
+    [up, down, off].forEach(b => top.appendChild(b));
+    li.appendChild(top);
+    list.appendChild(li);
+  });
+  const rest = masters.pools.filter(p => !ids.includes(p.id));
+  $('wdAdd').innerHTML = '';
+  addOptions($('wdAdd'), [['', rest.length ? '選んでください' : '加えられるプールはありません']].concat(rest.map(p => [p.id, p.name])));
+}
+
+function showFields(id) {
+  ['poolFields', 'weekdayFields', 'memberFields'].forEach(f => { $(f).style.display = f === id ? 'block' : 'none'; });
+  $('masterError').textContent = '';
+}
+
 function openMaster(kind, item) {
   editingMaster = { kind, item };
   const pool = kind === 'pool';
   $('masterTitle').textContent = (pool ? 'プール' : '部員') + (item ? 'を編集' : 'を追加');
-  $('poolFields').style.display = pool ? 'block' : 'none';
-  $('memberFields').style.display = pool ? 'none' : 'block';
+  showFields(pool ? 'poolFields' : 'memberFields');
   $('masterDeleteBtn').style.display = item ? 'inline-block' : 'none';
-  $('masterError').textContent = '';
   const v = item || {};
   if (pool) {
     $('mName').value = v.name || '';
@@ -383,9 +467,6 @@ function openMaster(kind, item) {
     $('mLanes').value = v.lanes || '';
     $('mMeeting').value = v.meeting || '';
     $('mNote').value = v.note || '';
-    document.querySelectorAll('#mWeekdays .seg-btn').forEach(b => {
-      b.classList.toggle('active', (v.weekdays || []).includes(Number(b.dataset.dow)));
-    });
     pickMasterColor(v.color || app.PRESET_COLORS[0]);
   } else {
     $('mMember').value = v.name || '';
@@ -402,13 +483,15 @@ async function saveMaster(e) {
   const { kind, item } = editingMaster;
   const fail = text => { $('masterError').textContent = text; };
   let write;
-  if (kind === 'pool') {
+  if (kind === 'weekday') {
+    const { dow, ids } = editingMaster;
+    write = () => app.store.saveWeekday(dow, ids);
+  } else if (kind === 'pool') {
     const name = $('mName').value.trim();
     if (!name) return fail('プールの名前を入力してください。');
     if (masters.pools.some(p => p.name === name && p !== item)) return fail('同じ名前のプールがあります。');
     const pool = {
       id: item ? item.id : '', name,
-      weekdays: [...document.querySelectorAll('#mWeekdays .active')].map(b => Number(b.dataset.dow)),
       time: $('mTime').value.trim(), lanes: $('mLanes').value.trim(), meeting: $('mMeeting').value.trim(),
       note: $('mNote').value.trim(), color: $('mColors').dataset.value
     };
@@ -432,14 +515,14 @@ async function deleteMaster() {
 
 // ===== 1日ごとの編集画面で、マスタから選ぶ =====
 
-function fillPoolSelect() {
+/** その日の曜日のプールが上に来るように、選択肢を並べる */
+export function fillPoolSelect(dateStr) {
   const el = $('fPool');
+  const before = el.value;
   el.innerHTML = '';
-  [['', '選ぶと、下の内容が入ります']].concat(masters.pools.map(p => [p.id, p.name])).forEach(([v, text]) => {
-    const o = app.make('option', '', text);
-    o.value = v;
-    el.appendChild(o);
-  });
+  addOptions(el, [['', '選ぶと、下の内容が入ります']]);
+  addOptions(el, dateStr ? poolOptions(parseYmd(dateStr).getDay(), []) : masters.pools.map(p => [p.id, p.name]));
+  el.value = before;
 }
 
 function fillFromPool() {

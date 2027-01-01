@@ -276,8 +276,14 @@ span.row-date { font-weight: 700; }
 .loading { white-space: nowrap; pointer-events: none; }
 .save-bar .primary-btn { flex: 0 0 auto; padding: 9px 16px; }
 .primary-btn:disabled { opacity: .4; cursor: default; }
-#mWeekdays { display: flex; }
-#mWeekdays .seg-btn { flex: 1; padding: 9px 0; }
+#weekdayFields .rows { margin-top: 8px; }
+#weekdayFields .ghost-btn { padding-left: 11px; padding-right: 11px; }
+.ghost-btn:disabled { opacity: .3; cursor: default; }
+.row-dow { flex: 0 0 1.6em; font-size: 15px; }
+.row-dow.is-sun { color: var(--sun); }
+.row-dow.is-sat { color: var(--sat); }
+.row-pools { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; line-height: 1.5; }
+.row-pools.is-empty { color: var(--muted); }
 
 /* PC：カレンダーの右に詳細を並べる */
 @media (min-width: 960px) {
