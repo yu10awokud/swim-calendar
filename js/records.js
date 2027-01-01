@@ -44,19 +44,27 @@ export function showWaiting(box, make, item, onRetry) {
 
 let shownYear = countingYear(new Date());
 
-/** 担当実績の表（部員 × 月） */
-export function renderRecords(box, { store, make, refresh }) {
+/** 左右の矢印ではさんだ見出し。labels は [左, 右] の読み上げ用の名前 */
+export function arrowHeading(make, text, labels, onStep) {
   const head = make('div', 'record-head');
-  const end = new Date(shownYear + 1, YEAR_START - 1, 0);
-  head.appendChild(make('h2', '', shownYear + '年' + YEAR_START + '月〜' + end.getFullYear() + '年' + (end.getMonth() + 1) + '月'));
-  [['‹', -1, '前の1年'], ['›', 1, '次の1年']].forEach(([text, step, label]) => {
-    const b = make('button', 'nav-btn', text);
+  const arrow = (mark, step, label) => {
+    const b = make('button', 'nav-btn', mark);
     b.type = 'button';
     b.setAttribute('aria-label', label);
-    b.addEventListener('click', () => { shownYear += step; refresh(); });
+    b.addEventListener('click', () => onStep(step));
     head.appendChild(b);
-  });
-  box.appendChild(head);
+  };
+  arrow('‹', -1, labels[0]);
+  head.appendChild(make('h2', '', text));
+  arrow('›', 1, labels[1]);
+  return head;
+}
+
+/** 担当実績の表（部員 × 月） */
+export function renderRecords(box, { store, make, refresh }) {
+  const end = new Date(shownYear + 1, YEAR_START - 1, 0);
+  const title = shownYear + '年' + YEAR_START + '月〜' + end.getFullYear() + '年' + (end.getMonth() + 1) + '月';
+  box.appendChild(arrowHeading(make, title, ['前の1年', '次の1年'], step => { shownYear += step; refresh(); }));
 
   const item = getRecords(store, shownYear, shownYear, refresh);
   if (showWaiting(box, make, item, refresh)) return;

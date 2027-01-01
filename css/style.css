@@ -256,6 +256,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 [data-view="blog"] .cal-titlebar { gap: 8px; }
 /* 上のボタンは「担当実績」だけにし、月の切り替えは一覧の見出しの横に置く */
 [data-view="blog"] .cal-toolbar > :not(#recordsBtn), body:not([data-view="blog"]) #recordsBtn { display: none; }
+.cal-toolbar #recordsBtn { padding: 6px 13px; border-radius: 9px; font-size: 13px; }
 #recordsTitle { display: none; margin: 0; font-size: 20px; line-height: 1.2; }
 [data-view="blog"].no-month #recordsTitle { display: block; }
 [data-view="blog"] .cal-titlebar .year { margin-left: 0; }
@@ -281,8 +282,9 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .blog-view .record-head { margin-top: 18px; }
 
 /* 担当実績 */
-.record-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.record-head h2, .blog-view .record-head h2 { flex: 1; margin: 0; }
+/* 月が変わっても矢印が動かないように、見出しの幅は「12月」の長さに合わせておく */
+.record-head { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
+.record-head h2, .blog-view .record-head h2 { min-width: 7.6em; margin: 0; text-align: center; white-space: nowrap; }
 .records { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
 .records th, .records td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: center; font-weight: 400; }
 .records thead th { color: var(--muted); font-size: 12px; }

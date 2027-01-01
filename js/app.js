@@ -3,7 +3,7 @@ import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL, BLOG_FROM, BLOG_WRITE_URL } from './config.js';
 import { initEditor, loadMasters, renderEditor, fillPoolSelect, blogPage } from './editor.js';
-import { clearRecords, countingYear, getRecords, renderRecords } from './records.js';
+import { arrowHeading, clearRecords, countingYear, getRecords, renderRecords } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
@@ -394,16 +394,7 @@ function renderBlog(cells) {
     if (state.view === 'blog') renderRecords(box, { store, make, refresh: showView });
     return;
   }
-  const head = make('div', 'record-head');
-  head.appendChild(make('h2', '', state.month + '月の担当一覧'));
-  [['‹', -1, '前の月'], ['›', 1, '次の月']].forEach(([text, step, label]) => {
-    const b = make('button', 'nav-btn', text);
-    b.type = 'button';
-    b.setAttribute('aria-label', label);
-    b.addEventListener('click', () => changeMonth(step));
-    head.appendChild(b);
-  });
-  box.appendChild(head);
+  box.appendChild(arrowHeading(make, state.month + '月の担当一覧', ['前の月', '次の月'], changeMonth));
 
   const today = ymd(new Date());
   const list = make('ul', 'blog-list');
