@@ -434,45 +434,47 @@ function needsPost(date) { return date >= BLOG_FROM && date < ymd(new Date()); }
 
 /** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。押すと担当した日が分かる。 */
 function buildMissing() {
-  const box = make('div', 'missing');
-  box.appendChild(make('p', 'missing-label', 'ブログ未提出'));
   if (state.posts === null) loadPosts();
   const year = countingYear(new Date());
   const records = getRecords(store, year, year, showView);
-  let text;
+  let text = '';
+  const people = new Map();
   if (state.posts === false || records.error) {
     text = '読み込めませんでした。「更新」を押してください。';
   } else if (!state.posts || !records.data) {
     text = '確認中...';
   } else {
-    const people = new Map();
     records.data.entries.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach(e => {
       if (needsPost(e.date) && !state.posts.has(e.date)) people.set(e.name, (people.get(e.name) || []).concat(e));
     });
-    if (people.size) {
-      box.classList.add('is-alert');
-      const names = make('div', 'missing-names');
-      people.forEach((entries, name) => {
-        const b = make('button', 'missing-name', name + (entries.length > 1 ? '（' + entries.length + '件）' : ''));
-        b.type = 'button';
-        b.addEventListener('click', () => showMissing(name, entries));
-        names.appendChild(b);
-      });
-      box.appendChild(names);
-      return box;
-    }
-    text = 'いません';
+    if (!people.size) text = 'いません';
   }
-  box.appendChild(make('p', 'missing-note', text));
+
+  const box = make(text ? 'div' : 'button', text ? 'missing' : 'missing is-alert');
+  const head = make('span', 'missing-head');
+  head.appendChild(make('span', 'missing-label', 'ブログ未提出'));
+  box.appendChild(head);
+  if (text) {
+    box.appendChild(make('span', 'missing-note', text));
+    return box;
+  }
+  box.type = 'button';
+  head.appendChild(make('span', 'missing-tap', 'タップして割り当てを確認'));
+  box.appendChild(make('span', 'missing-names', [...people.keys()].join('・')));
+  box.addEventListener('click', () => showMissing(people));
   return box;
 }
 
-/** 未提出の担当を、ポップアップで表示する */
-function showMissing(name, entries) {
-  document.getElementById('missingTitle').textContent = name;
+/** 未提出の担当を、全員分まとめてポップアップで表示する */
+function showMissing(people) {
   const list = document.getElementById('missingList');
   list.innerHTML = '';
-  entries.forEach(e => list.appendChild(make('li', '', shortDate(e.date) + (e.place ? '：' + e.place : ''))));
+  people.forEach((entries, name) => {
+    const li = make('li');
+    li.appendChild(make('b', '', name));
+    li.appendChild(make('span', '', entries.map(e => shortDate(e.date) + (e.place ? '：' + e.place : '')).join('\n')));
+    list.appendChild(li);
+  });
   document.getElementById('missingOverlay').classList.add('show');
 }
 
