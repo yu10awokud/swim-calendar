@@ -28,9 +28,9 @@
 </head>
 <body data-view="home">
   <nav class="tabs" aria-label="画面の切り替え">
-    <a href="#blog" data-tab="blog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h10l4 4v13H5z"/><path d="M8.5 11h7M8.5 15h7"/></svg><span>ブログ</span></a>
-    <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4.5l8 7"/><path d="M6.5 10v9.5h11V10"/></svg><span>ホーム</span></a>
-    <a href="#edit" data-tab="edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 19.5 1-4.5L16 4.5l3.5 3.5L9 18.5z"/><path d="m13.5 7 3.5 3.5"/></svg><span>編集者用</span></a>
+    <a href="#blog" data-tab="blog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7C10 5.4 7 4.9 3.5 5.2v12.6c3.5-.3 6.5.2 8.5 1.8M12 7c2-1.6 5-2.1 8.5-1.8v12.6c-3.5-.3-6.5.2-8.5 1.8z"/><path class="leaf" d="M12 7c2-1.6 5-2.1 8.5-1.8v12.6c-3.5-.3-6.5.2-8.5 1.8z"/></svg><span>ブログ</span></a>
+    <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="roof" d="M4 11.5 12 4.5l8 7"/><path class="walls" d="M6.5 10v9.5h11V10"/></svg><span>ホーム</span></a>
+    <a href="#edit" data-tab="edit"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="pencil"><path d="m4.5 19.5 1-4.5L16 4.5l3.5 3.5L9 18.5z"/><path d="m13.5 7 3.5 3.5"/></g><path class="ink" d="M4.5 21.5h8"/></svg><span>編集者用</span></a>
   </nav>
 
   <div id="app">
@@ -38,7 +38,7 @@
     <button id="backBtn" class="back-btn"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>担当一覧へ戻る</button>
     <header class="cal-header">
       <div class="cal-toolbar">
-        <button id="brandBtn" class="brand" aria-label="京府医水泳部 活動予定（今月に戻る）"><img src="img/kpum.png" width="124" height="144" alt=""><span>京府医水泳部　活動予定</span></button>
+        <button id="brandBtn" class="brand" aria-label="京府医水泳部活動予定（今月に戻る）"><img src="img/kpum.png" width="124" height="144" alt=""><span>京府医水泳部活動予定</span></button>
         <button id="prevMonth" class="nav-btn" aria-label="前の月">‹</button>
         <button id="nextMonth" class="nav-btn" aria-label="次の月">›</button>
         <button id="jpgBtn" class="ghost-btn">JPG出力</button>

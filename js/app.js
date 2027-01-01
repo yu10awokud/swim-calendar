@@ -1162,6 +1162,12 @@ function bindEvents() {
   document.getElementById('prevMonth').addEventListener('click', () => changeMonth(-1));
   document.getElementById('nextMonth').addEventListener('click', () => changeMonth(1));
   document.getElementById('brandBtn').addEventListener('click', goToday);
+  // 押したマークを動かす
+  document.querySelectorAll('.tabs a').forEach(a => a.addEventListener('click', function () {
+    a.classList.remove('play');
+    void a.offsetWidth; // 続けて押したときも、最初から動かす
+    a.classList.add('play');
+  }));
   // ホームを表示中に「ホーム」を押しても、今月と次の活動予定に戻る
   document.querySelector('[data-tab=home]').addEventListener('click', function () {
     if (state.view === 'home') goToday();
