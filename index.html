@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>部活カレンダー</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+
+    <header class="cal-header">
+      <div class="cal-toolbar">
+        <button id="prevMonth" class="nav-btn" aria-label="前の月">‹</button>
+        <button id="nextMonth" class="nav-btn" aria-label="次の月">›</button>
+        <button id="todayBtn" class="ghost-btn">今日</button>
+        <button id="reloadBtn" class="ghost-btn">更新</button>
+
+        <button id="jpgBtn" class="ghost-btn">JPG出力</button>
+      </div>
+      <div class="cal-titlebar">
+        <span class="mnum" id="monthNum">–</span>
+        <span class="mname" id="monthName">–</span>
+        <span class="year" id="yearLabel">----</span>
+      </div>
+    </header>
+
+    <div id="errorBar" class="error-bar" role="alert">
+      <span id="errorText"></span>
+      <button id="retryBtn" class="ghost-btn">再試行</button>
+    </div>
+
+    <div class="weekdays">
+      <div class="wd-sun">日 Sun</div>
+      <div>月 Mon</div>
+      <div>火 Tue</div>
+      <div>水 Wed</div>
+      <div>木 Thu</div>
+      <div>金 Fri</div>
+      <div class="wd-sat">土 Sat</div>
+    </div>
+
+    <div id="calendar" class="calendar"></div>
+  </div>
+
+  <div id="modalOverlay" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">予定を追加</h3>
+        <button id="modalCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+
+      <button type="button" id="addSameDayBtn" class="ghost-btn add-same-day" style="display:none;">＋ この日に予定を追加</button>
+      <div id="existingList" class="existing-list"></div>
+
+      <div class="form">
+
+        <div class="field" id="scopeField" style="display:none;">
+          <label>変更する範囲</label>
+          <div class="seg" id="scopeSeg">
+            <button type="button" class="seg-btn active" data-scope="day">この日だけ</button>
+            <button type="button" class="seg-btn" data-scope="all">毎週すべて</button>
+          </div>
+          <p class="hint" id="scopeHint">※「この日だけ」なら、他の週のブログ担当などはそのまま残ります</p>
+        </div>
+
+        <div class="field">
+          <label>種別</label>
+          <div class="seg" id="typeSeg">
+            <button type="button" class="seg-btn active" data-type="practice">練習</button>
+            <button type="button" class="seg-btn" data-type="event">イベント</button>
+          </div>
+        </div>
+
+        <div id="eventFields">
+          <div class="field">
+            <label>タイトル（例：夏合宿 / 県大会）</label>
+            <input type="text" id="fTitle" placeholder="予定名">
+          </div>
+        </div>
+
+        <div id="practiceFields">
+          <div class="field">
+            <label>場所（例：アクアリーナ）</label>
+            <input type="text" id="fPlace" placeholder="場所">
+          </div>
+          <div class="field">
+            <label>ブログ担当（例：山本）</label>
+            <input type="text" id="fBlog" placeholder="担当者">
+          </div>
+          <div class="field">
+            <label>時間（例：7:20〜9:30／2部練は改行で2行）</label>
+            <textarea id="fTime" rows="2" placeholder="7:20〜9:30&#10;（2部練は改行して2行目に）"></textarea>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>繰り返し</label>
+          <div class="seg" id="recSeg">
+            <button type="button" class="seg-btn active" data-rec="none">単発</button>
+            <button type="button" class="seg-btn" data-rec="weekly">毎週</button>
+          </div>
+          <p class="hint" id="weeklyHint">※ 毎週：開始日の曜日に、以降ずっと表示されます</p>
+        </div>
+
+        <p class="day-target" id="dayTargetNote" style="display:none;"></p>
+
+        <div class="field two-col" id="dateFields">
+          <div>
+            <label id="startLabel">日付</label>
+            <input type="date" id="fStart">
+          </div>
+          <div id="endWrap">
+            <label>終了日（複数日イベント用）</label>
+            <input type="date" id="fEnd">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>色</label>
+          <div class="color-row">
+            <div id="presetColors" class="presets"></div>
+            <input type="color" id="fColor" value="#4f86ff">
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="deleteBtn" class="danger-btn" style="display:none;">削除</button>
+        <button id="revertBtn" class="ghost-btn" style="display:none;">初期設定に戻す</button>
+        <span class="spacer"></span>
+        <button id="cancelBtn" class="ghost-btn">キャンセル</button>
+        <button id="saveBtn" class="primary-btn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="exportOverlay" class="modal-overlay">
+    <div class="modal export-modal">
+      <div class="modal-head">
+        <h3>カレンダー画像（JPG）</h3>
+        <button id="exportCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <p class="hint">スマホ・iPadは画像を<b>長押し →「"写真"に保存」</b>で端末に保存できます</p>
+      <div class="export-preview"><img id="exportImg" alt="カレンダー画像"></div>
+      <p class="hint" id="exportName"></p>
+      <div class="modal-footer">
+        <span class="spacer"></span>
+        <button id="exportCancelBtn" class="ghost-btn">閉じる</button>
+        <a id="exportDownload" class="primary-btn" download>端末に保存</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="passOverlay" class="modal-overlay">
+    <form id="passForm" class="modal pass-modal">
+      <div class="modal-head">
+        <h3>合言葉を入力してください</h3>
+        <button type="button" id="passCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <p class="hint">予定の追加・編集・削除に必要です。この端末では次回から省略されます。</p>
+      <div class="field">
+        <label for="passInput">合言葉</label>
+        <input type="password" id="passInput" autocomplete="current-password" required>
+        <p id="passError" class="pass-error" role="alert"></p>
+      </div>
+      <div class="modal-footer">
+        <span class="spacer"></span>
+        <button type="button" id="passCancelBtn" class="ghost-btn">キャンセル</button>
+        <button type="submit" id="passSubmitBtn" class="primary-btn">決定</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="loading" class="loading">処理中...</div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
