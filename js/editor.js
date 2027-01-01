@@ -1,7 +1,7 @@
 // 編集者用の画面：一括登録・ブログ・マスタ（個別登録は app.js のカレンダー）
 import { ymd, parseYmd } from './dates.js';
 import { YEAR_START } from './config.js';
-import { autoAssign, countingYear, getRecords, renderRecords, showWaiting } from './records.js';
+import { arrowHeading, autoAssign, countingYear, getRecords, renderRecords, showWaiting } from './records.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 const PLAN_FIELDS = ['place', 'time', 'lanes', 'meeting', 'note', 'color'];
@@ -115,6 +115,11 @@ function poolOptions(dow, none) {
   return own.map(option).concat(none, others.length ? [{ group: 'ほかのプール', options: others }] : []);
 }
 
+/** 月の切り替えの矢印がついた見出し */
+function monthHeading(text) {
+  return arrowHeading(app.make, app.state.month + text, ['前の月', '次の月'], app.changeMonth);
+}
+
 function saveBar(text, label, enabled, onClick) {
   const bar = app.make('div', 'save-bar');
   bar.appendChild(app.make('span', '', text));
@@ -172,7 +177,7 @@ function poolRows() {
 function renderPools(box) {
   const rows = poolRows();
   const shown = rows.filter(r => showAllDays || r.plan || r.practice || r.events.length || r.date in poolDrafts);
-  box.appendChild(app.make('h2', '', app.state.month + '月の一括登録'));
+  box.appendChild(monthHeading('月の一括登録'));
 
   const list = app.make('ul', 'rows');
   shown.forEach(r => list.appendChild(poolRow(r)));
@@ -203,7 +208,7 @@ function updatePoolBar() {
   const rows = poolRows();
   const count = s => rows.filter(r => r.status === s).length;
   const text = [['未登録', count('new')], ['変更', count('change')], ['削除', count('remove')]]
-    .filter(x => x[1]).map(x => x[0] + ' ' + x[1] + '日').join('・') || '登録していない練習はありません';
+    .filter(x => x[1]).map(x => x[0] + ' ' + x[1] + '日').join('・') || 'すべて登録済みです';
   document.querySelector('.save-bar span').textContent = text;
   document.querySelector('.save-bar button').disabled = !rows.some(isTodo);
 }
@@ -330,7 +335,8 @@ function renderBlogs(box) {
 function blogRows() {
   const rows = [];
   app.cells().filter(c => c.inMonth).forEach(c => {
-    c.blocks.filter(b => b.kind === 'practice').forEach(b => {
+    // 練習が休みの日（オフ）は、担当が入っているときだけ出す
+    c.blocks.filter(b => b.kind === 'practice' && (b.s.blogUser || !/^オフ/.test(b.s.place))).forEach(b => {
       rows.push({ id: b.s.id, date: c.date, dow: c.dow, holiday: c.holiday, place: b.s.place, saved: app.blogName(b.s) });
     });
   });
@@ -397,7 +403,7 @@ function renderBlogDays(box) {
   const valueOf = r => (r.id in blogDrafts ? blogDrafts[r.id] : r.saved);
   const past = rows.filter(r => r.date < today);
   const canHide = past.length > 0 && past.length < rows.length;
-  box.appendChild(app.make('h2', '', app.state.month + '月のブログ担当'));
+  box.appendChild(monthHeading('月のブログ担当'));
   if (!rows.length) return noPractice(box);
 
   if (canHide) {
@@ -437,7 +443,7 @@ function renderBlogBulk(box) {
   const today = ymd(new Date());
   const all = blogRows();
   const rows = all.filter(r => masters.blogDays.includes(r.dow) && r.date >= today);
-  box.appendChild(app.make('h2', '', app.state.month + '月のブログ担当'));
+  box.appendChild(monthHeading('月のブログ担当'));
   if (!all.length) return noPractice(box);
   if (!rows.length) {
     box.appendChild(app.make('p', 'detail-empty', 'この月に、これから担当を決める日はありません。'));
@@ -484,7 +490,7 @@ function renderBlogBulk(box) {
   const changed = rows.filter(r => values[r.id] !== r.saved);
   const fresh = changed.filter(r => !r.saved).length;
   const text = [['未登録', fresh], ['変更', changed.length - fresh]]
-    .filter(x => x[1]).map(x => x[0] + ' ' + x[1] + '日').join('・') || '登録していない担当はありません';
+    .filter(x => x[1]).map(x => x[0] + ' ' + x[1] + '日').join('・') || 'すべて登録済みです';
   box.appendChild(saveBar(text, 'まとめて登録', changed.length > 0, () => saveBlogRows(changed, r => values[r.id])));
 }
 
@@ -695,7 +701,7 @@ export function fillPoolSelect(dateStr) {
   const el = $('fPool');
   const before = el.value;
   el.innerHTML = '';
-  addOptions(el, [['', '選ぶと、下の内容が入ります']]);
+  addOptions(el, [['', '選択してください']]);
   addOptions(el, dateStr ? poolOptions(parseYmd(dateStr).getDay(), []) : masters.pools.map(p => [p.id, p.name]));
   el.value = before;
 }

@@ -381,6 +381,11 @@ function blogName(s) { return (s.blogUser || '').replace(/^Ⓑ\s*/, ''); }
 function renderBlog(cells) {
   const box = document.getElementById('blogView');
   box.innerHTML = '';
+  // 実績は、この画面を開いたときだけ読み込む
+  if (state.blogTab === 'records') {
+    renderRecords(box, { store, make, refresh: showView });
+    return;
+  }
   if (BLOG_URL) {
     const link = make('a', 'primary-btn', 'ブログを確認する');
     link.href = BLOG_URL;
@@ -389,11 +394,6 @@ function renderBlog(cells) {
     box.appendChild(link);
   }
   if (state.view === 'blog') box.appendChild(buildMissing());
-  // 実績は、この画面を開いたときだけ読み込む
-  if (state.blogTab === 'records') {
-    if (state.view === 'blog') renderRecords(box, { store, make, refresh: showView });
-    return;
-  }
   box.appendChild(arrowHeading(make, state.month + '月の担当一覧', ['前の月', '次の月'], changeMonth));
 
   const today = ymd(new Date());
@@ -510,17 +510,18 @@ let editorKnown = false; // パスワードを入力済みかどうかを調べ�
 function canEdit() { return state.view === 'edit' && state.isEditor; }
 
 function showView() {
-  const name = location.hash.slice(1);
+  const [name, page] = location.hash.slice(1).split('/');
   const view = ['home', 'blog', 'edit'].includes(name) ? name : 'home';
-  if (view !== state.view) window.scrollTo(0, 0);
+  const blogTab = view === 'blog' && page === 'records' ? 'records' : 'list';
+  if (view !== state.view || blogTab !== state.blogTab) window.scrollTo(0, 0);
   state.view = view;
+  state.blogTab = blogTab;
   document.body.dataset.view = view;
   document.body.dataset.sub = canEdit() ? state.sub : 'calendar';
   document.body.classList.toggle('can-edit', canEdit());
   // 月に関係しない画面では、月の表示と切り替えボタンを隠す
   document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
     : canEdit() && (state.sub === 'master' || (state.sub === 'blog' && blogPage() === 'records')));
-  document.getElementById('recordsBtn').textContent = state.blogTab === 'records' ? '担当一覧' : '担当実績';
   document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
   document.querySelectorAll('.tabs a').forEach(a => {
     if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
@@ -1115,10 +1116,9 @@ function bindEvents() {
   document.getElementById('todayBtn').addEventListener('click', goToday);
   document.getElementById('reloadBtn').addEventListener('click', reload);
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
-  document.getElementById('recordsBtn').addEventListener('click', () => {
-    state.blogTab = state.blogTab === 'records' ? 'list' : 'records';
-    showView();
-  });
+  document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
+  // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）
+  document.getElementById('backBtn').addEventListener('click', () => location.replace('#blog'));
   window.addEventListener('hashchange', showView);
 
   // 別の画面から戻ってきたときは、自動で最新にする（編集中は除く）
@@ -1162,7 +1162,7 @@ function bindEvents() {
 
 initColorPresets();
 initEditor({
-  state, store, make, dateLabel, blogName, runWrite, notify, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
+  state, store, make, dateLabel, blogName, runWrite, notify, changeMonth, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
   cells: buildMonthCells,
   refresh: () => renderEditor(state.sub)
 });

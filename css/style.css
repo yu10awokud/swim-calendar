@@ -125,7 +125,7 @@ body {
 
 .form { margin-top: 6px; }
 .field { margin-bottom: 12px; }
-.field > label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.field > label, .two-col label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .field input[type="text"], .field input[type="date"], .field textarea {
   width: 100%; padding: 9px 10px; border: 1px solid var(--line);
   border-radius: 9px; font-size: 15px; background: #fff; color: var(--text);
@@ -256,7 +256,14 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 [data-view="blog"] .cal-titlebar { gap: 8px; }
 /* 上のボタンは「担当実績」だけにし、月の切り替えは一覧の見出しの横に置く */
 [data-view="blog"] .cal-toolbar > :not(#recordsBtn), body:not([data-view="blog"]) #recordsBtn { display: none; }
-.cal-toolbar #recordsBtn { padding: 6px 13px; border-radius: 9px; font-size: 13px; }
+.back-btn {
+  display: none; min-height: 40px; padding: 8px 12px 8px 2px; border: none; background: none; color: var(--accent);
+  font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+[data-view="blog"].no-month .back-btn { display: block; }
+[data-view="blog"].no-month .cal-toolbar { display: none; }
+[data-view="blog"].no-month .cal-header { display: block; padding-top: 2px; padding-bottom: 0; }
+.back-btn:focus-visible { outline: 2px solid var(--accent); }
 #recordsTitle { display: none; margin: 0; font-size: 20px; line-height: 1.2; }
 [data-view="blog"].no-month #recordsTitle { display: block; }
 [data-view="blog"] .cal-titlebar .year { margin-left: 0; }
@@ -270,6 +277,8 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .can-edit:not([data-sub="calendar"]) .editor-view { display: block; }
 .can-edit:not([data-sub="calendar"]) .layout { display: none; }
 .no-month .cal-titlebar, .no-month #prevMonth, .no-month #nextMonth, .no-month #todayBtn { display: none; }
+/* カレンダー以外の画面では、月の切り替えを見出しの横に置く */
+.can-edit:not([data-sub="calendar"]) :is(#prevMonth, #nextMonth, #todayBtn) { display: none; }
 .editor-view h2 { margin: 0 0 4px; font-size: 17px; }
 .editor-view .rows + .ghost-btn { margin-bottom: 22px; }
 .sub-tabs { display: flex; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -284,7 +293,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 /* 担当実績 */
 /* 月が変わっても矢印が動かないように、見出しの幅は「12月」の長さに合わせておく */
 .record-head { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
-.record-head h2, .blog-view .record-head h2 { min-width: 7.6em; margin: 0; text-align: center; white-space: nowrap; }
+.record-head h2, .blog-view .record-head h2, .editor-view .record-head h2 { min-width: 8.3em; margin: 0; text-align: center; white-space: nowrap; }
 .records { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
 .records th, .records td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: center; font-weight: 400; }
 .records thead th { color: var(--muted); font-size: 12px; }
@@ -388,9 +397,9 @@ span.row-date { font-weight: 700; }
   :root { --u: calc(100vw / 536); }
   #app { padding: calc(6 * var(--u)); }
   .cal-header { padding: calc(8 * var(--u)) calc(2 * var(--u)) calc(12 * var(--u)); }
-  .cal-toolbar { gap: calc(8 * var(--u)); margin-bottom: calc(6 * var(--u)); }
-  .cal-toolbar .nav-btn { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: calc(9 * var(--u)); font-size: calc(20 * var(--u)); padding: 0; }
-  .cal-toolbar .ghost-btn { border-radius: calc(9 * var(--u)); padding: calc(7 * var(--u)) calc(13 * var(--u)); font-size: calc(14 * var(--u)); }
+  .cal-toolbar { gap: 6px; margin-bottom: calc(6 * var(--u)); }
+  .cal-toolbar .nav-btn { width: 32px; height: 32px; font-size: 18px; padding: 0; }
+  .cal-toolbar .ghost-btn { padding: 6px 12px; font-size: 13px; }
   .cal-titlebar { gap: calc(12 * var(--u)); }
   .cal-titlebar .mnum { font-size: calc(34 * var(--u)); }
   .cal-titlebar .mname, .cal-titlebar .year { font-size: calc(22 * var(--u)); }
