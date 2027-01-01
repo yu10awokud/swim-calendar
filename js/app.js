@@ -680,7 +680,7 @@ function drawCalendarCanvas_() {
 }
 
 function exportJpg() {
-  const name = '部活カレンダー_' + state.year + '-' + pad(state.month) + '.jpg';
+  const name = '京府医水泳部活動予定_' + state.year + '-' + pad(state.month) + '.jpg';
   const dataUrl = drawCalendarCanvas_().toDataURL('image/jpeg', JPG.QUALITY);
 
   try {
