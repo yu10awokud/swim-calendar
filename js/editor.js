@@ -4,6 +4,8 @@ import { arrowHeading, autoAssign, countingYear, getRecords, renderRecords, rese
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 const PLAN_FIELDS = ['place', 'time', 'lanes', 'meeting', 'note', 'color'];
+// 練習が休みの日。マスタには登録せず、プールを選ぶ欄にいつも出す
+const OFF = { id: 'off', name: 'オフ', time: '', lanes: '', meeting: '', note: '', color: '#38b48b' };
 
 let app = null;                          // app.js から受け取る関数など
 let masters = { pools: [], members: [], weekdays: {}, blogDays: [] };
@@ -110,13 +112,20 @@ function weekdayPools(dow) {
   return (masters.weekdays[dow] || []).map(id => masters.pools.find(p => p.id === id)).filter(Boolean);
 }
 
-/** その曜日のプールを優先順に上へ、none をはさんで、それ以外のプールを「ほかのプール」として下に並べる */
+/** 練習が休みの日として登録された場所か（「OFF♪」のように手で入力したものも含む） */
+export function isOff(place) { return /^(オフ|off)/i.test(place); }
+
+/** プールを選ぶ欄の値から、写す内容を返す */
+function choiceOf(id) { return id === OFF.id ? OFF : masters.pools.find(p => p.id === id); }
+
+/** その曜日のプールを優先順に上へ、none とオフをはさんで、それ以外のプールを「ほかのプール」として下に並べる */
 function poolOptions(dow, none) {
   const option = p => [p.id, p.name];
   const own = weekdayPools(dow);
   const others = masters.pools.filter(p => !own.includes(p)).map(option);
-  if (!own.length) return none.concat(others);
-  return own.map(option).concat(none, others.length ? [{ group: 'ほかのプール', options: others }] : []);
+  const rest = none.concat([option(OFF)]);
+  if (!own.length) return rest.concat(others);
+  return own.map(option).concat(rest, others.length ? [{ group: 'ほかのプール', options: others }] : []);
 }
 
 /** 月の切り替えの矢印がついた見出し */
@@ -147,7 +156,7 @@ function fromPool(pool) {
 
 function fromSchedule(s) {
   const pool = masters.pools.find(p => p.id === s.poolId) || masters.pools.find(p => p.name === s.place);
-  const plan = { poolId: pool ? pool.id : '' };
+  const plan = { poolId: pool ? pool.id : isOff(s.place) ? OFF.id : '' };
   PLAN_FIELDS.forEach(f => { plan[f] = s[f] || ''; });
   return plan;
 }
@@ -243,7 +252,7 @@ function poolRow(r) {
   const none = [['', '練習なし']];
   if (r.plan && !r.plan.poolId) none.push(['other', r.plan.place || '練習']);
   top.appendChild(select(poolOptions(r.dow, none), r.plan ? r.plan.poolId || 'other' : '', app.dateLabel(r.date) + 'のプール', v => {
-    const chosen = masters.pools.find(p => p.id === v);
+    const chosen = choiceOf(v);
     if (!chosen) opened.delete(r.date);
     setPlan(r.date, chosen ? fromPool(chosen) : null);
   }));
@@ -310,7 +319,7 @@ async function savePools(rows) {
   const remove = rows.filter(r => r.status === 'remove');
   if (remove.length && !confirm(remove.length + '日分の練習を削除します。よろしいですか？')) return;
   const save = rows.filter(r => r.status !== 'remove').map(r => ({
-    ...(r.practice || {}), ...r.plan,
+    ...(r.practice || {}), ...r.plan, ...(isOff(r.plan.place) ? { blogUser: '' } : {}),
     id: r.practice ? r.practice.id : '', type: 'practice', title: '', bulk: true,
     startDate: r.date, endDate: r.date
   }));
@@ -345,7 +354,7 @@ function blogRows() {
   const rows = [];
   app.cells().filter(c => c.inMonth).forEach(c => {
     // 練習が休みの日（オフ）は、担当が入っているときだけ出す
-    c.blocks.filter(b => b.kind === 'practice' && (b.s.blogUser || !/^(オフ|off)/i.test(b.s.place))).forEach(b => {
+    c.blocks.filter(b => b.kind === 'practice' && (b.s.blogUser || !isOff(b.s.place))).forEach(b => {
       rows.push({ id: b.s.id, rev: b.s._rev, date: c.date, dow: c.dow, holiday: c.holiday, place: b.s.place, saved: app.blogName(b.s) });
     });
   });
@@ -711,12 +720,12 @@ export function fillPoolSelect(dateStr) {
   const before = el.value;
   el.innerHTML = '';
   addOptions(el, [['', '選択してください']]);
-  addOptions(el, dateStr ? poolOptions(parseYmd(dateStr).getDay(), []) : masters.pools.map(p => [p.id, p.name]));
+  addOptions(el, dateStr ? poolOptions(parseYmd(dateStr).getDay(), []) : masters.pools.concat(OFF).map(p => [p.id, p.name]));
   el.value = before;
 }
 
 function fillFromPool() {
-  const pool = masters.pools.find(p => p.id === $('fPool').value);
+  const pool = choiceOf($('fPool').value);
   if (!pool) return;
   $('fPlace').value = pool.name;
   $('fTime').value = pool.time;

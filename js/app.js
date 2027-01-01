@@ -2,7 +2,7 @@ import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL, BLOG_WRITE_URL } from './config.js';
-import { initEditor, loadMasters, mastersLoaded, renderEditor, fillPoolSelect, blogPage } from './editor.js';
+import { initEditor, loadMasters, mastersLoaded, renderEditor, fillPoolSelect, blogPage, isOff } from './editor.js';
 import { arrowHeading, clearRecords, countingYear, getRecords, postState, renderRecords, resetRecordView } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
@@ -1060,13 +1060,15 @@ function saveModal() {
   }
 
   const before = state.schedules.find(s => s.id === state.editing) || {};
+  const place = document.getElementById('fPlace').value;
   const rec = {
     id: state.editing || '',
     bulk: !!before.bulk,
     type: modal.type,
     title: document.getElementById('fTitle').value,
-    place: document.getElementById('fPlace').value,
-    blogUser: document.getElementById('fBlog').value,
+    place: place,
+    // オフにした日は、ブログ担当も外す
+    blogUser: modal.type === 'practice' && isOff(place) ? '' : document.getElementById('fBlog').value,
     time: document.getElementById('fTime').value,
     color: modal.color,
     startDate: start,
