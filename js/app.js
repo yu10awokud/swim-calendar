@@ -2,6 +2,7 @@ import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL } from './config.js';
+import { initEditor, loadMasters, renderEditor } from './editor.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
@@ -18,6 +19,7 @@ const state = {
   overrideMap: {},
   holidays: HOLIDAYS,
   view: 'home',          // 'home' / 'blog' / 'edit'
+  sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master'
   selected: '',          // 詳細を表示している日
   isEditor: false,       // この端末でパスワードを入力済みか
   editing: null,
@@ -29,7 +31,14 @@ const state = {
   editOverrideRev: null  // 編集を始めた時点の「この日だけ」の版
 };
 
-function showLoading(on) { document.getElementById('loading').classList.toggle('show', on); }
+let notifyTimer = null;
+
+function showLoading(on) {
+  clearTimeout(notifyTimer);
+  const el = document.getElementById('loading');
+  el.textContent = '処理中...';
+  el.classList.toggle('show', on);
+}
 
 // ===== 読み込み =====
 
@@ -271,6 +280,7 @@ function render() {
   }
   renderDetail(cells);
   renderBlog(cells);
+  if (canEdit()) renderEditor(state.sub);
 }
 
 // ===== 選んだ日の詳細 =====
@@ -410,11 +420,17 @@ function showView() {
   if (view !== state.view) window.scrollTo(0, 0);
   state.view = view;
   document.body.dataset.view = view;
+  document.body.dataset.sub = canEdit() ? state.sub : 'calendar';
+  document.body.classList.toggle('can-edit', canEdit());
+  document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
   document.querySelectorAll('.tabs a').forEach(a => {
     if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  if (state.year) renderDetail(buildMonthCells());
+  if (state.year) {
+    renderDetail(buildMonthCells());
+    if (canEdit()) renderEditor(state.sub);
+  }
   if (view !== 'edit' && passDone) closePassphrase(false); // 「戻る」で編集画面から離れた
   if (view === 'edit' && editorKnown && !state.isEditor && !passDone) openEditor();
 }
@@ -422,8 +438,30 @@ function showView() {
 /** パスワードを入力済みかどうかを調べて、画面に反映する */
 async function refreshEditor() {
   state.isEditor = await store.isEditor();
+  if (state.isEditor) await loadMasters();
   editorKnown = true;
   showView();
+}
+
+let poolOpened = false;
+
+/** 編集者用の中の画面を切り替える。プール登録は翌月分を入れることが多いので、最初に開いたときは翌月にする。 */
+function setSub(sub) {
+  state.sub = sub;
+  const now = new Date();
+  if (sub === 'pool' && !poolOpened && state.year === now.getFullYear() && state.month === now.getMonth() + 1) changeMonth(1);
+  if (sub === 'pool') poolOpened = true;
+  window.scrollTo(0, 0);
+  showView();
+}
+
+/** 画面の下に、終わったことを短く知らせる */
+function notify(text) {
+  const el = document.getElementById('loading');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(() => el.classList.remove('show'), 2800);
 }
 
 /** 編集画面を開いたときに、パスワードを入力してもらう。キャンセルしたらホームに戻る。 */
@@ -478,7 +516,7 @@ function buildCellBody(b) {
 function buildNoteText(holiday, practices) {
   const parts = [];
   if (holiday) parts.push(holiday);
-  practices.forEach(p => { if (p.blogUser) parts.push(p.blogUser); });
+  practices.forEach(p => { if (blogName(p)) parts.push('Ⓑ' + blogName(p)); });
   return parts.join('\n');
 }
 
@@ -740,6 +778,7 @@ function openModalForAdd(dateStr) {
   setType('practice');
   setRec('none');
   setColor(PRESET_COLORS[0]);
+  document.getElementById('fPool').value = '';
   document.getElementById('fTitle').value = '';
   document.getElementById('fPlace').value = '';
   document.getElementById('fBlog').value = '';
@@ -778,6 +817,7 @@ function openModalForEdit(s, dateStr) {
 }
 
 function fillForm(s) {
+  document.getElementById('fPool').value = '';
   setType(s.type);
   setRec(s.recurrence);
   setColor(s.color);
@@ -803,7 +843,7 @@ function setType(type) {
   });
   document.getElementById('eventFields').style.display = type === 'event' ? 'block' : 'none';
   document.getElementById('lanesField').style.display = type === 'practice' ? 'block' : 'none';
-  document.getElementById('blogField').style.display = type === 'practice' ? 'block' : 'none';
+  document.getElementById('poolField').style.display = type === 'practice' ? 'block' : 'none';
   updateDateFields();
 }
 
@@ -906,7 +946,7 @@ async function submitPassphrase(e) {
 
 let writing = false;
 
-/** パスワードを確かめてから書き込み、終わったら予定を読み直す。失敗しても入力内容は残す。 */
+/** パスワードを確かめてから書き込み、終わったら予定を読み直す。成功したら true。失敗しても入力内容は残す。 */
 async function runWrite(label, write) {
   if (writing) return;
   writing = true;
@@ -921,7 +961,7 @@ async function runWrite(label, write) {
         await write();
         showModal(false);
         await reload();
-        return;
+        return true;
       } catch (err) {
         console.error(err);
         if (err.code === 'conflict') {
@@ -1116,6 +1156,11 @@ function bindEvents() {
 }
 
 initColorPresets();
+initEditor({
+  state, store, make, dateLabel, blogName, runWrite, notify, setSub, setColor, PRESET_COLORS,
+  cells: buildMonthCells,
+  refresh: () => renderEditor(state.sub)
+});
 bindEvents();
 goToday();
 refreshEditor();

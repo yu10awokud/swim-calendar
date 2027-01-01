@@ -38,6 +38,14 @@
       <button id="retryBtn" class="ghost-btn">再試行</button>
     </div>
 
+    <div id="editorTabs" class="seg editor-tabs" role="group" aria-label="編集する内容">
+      <button type="button" class="seg-btn" data-sub="calendar">カレンダー</button>
+      <button type="button" class="seg-btn" data-sub="pool">プール登録</button>
+      <button type="button" class="seg-btn" data-sub="blog">ブログ担当</button>
+      <button type="button" class="seg-btn" data-sub="master">マスタ</button>
+    </div>
+    <section id="editorView" class="editor-view"></section>
+
     <section id="blogView" class="blog-view"></section>
 
     <div id="calendarView" class="layout">
@@ -93,6 +101,11 @@
           </div>
         </div>
 
+        <div class="field" id="poolField">
+          <label for="fPool">マスタから選ぶ</label>
+          <select id="fPool" class="select"></select>
+        </div>
+
         <div class="field">
           <label for="fPlace">場所（例：アクアリーナ）</label>
           <input type="text" id="fPlace" placeholder="場所">
@@ -109,10 +122,7 @@
           <label for="fMeeting">集合（例：1階ロビーに18:45）</label>
           <input type="text" id="fMeeting" placeholder="集合場所と時間">
         </div>
-        <div class="field" id="blogField">
-          <label for="fBlog">ブログ担当（例：山本）</label>
-          <input type="text" id="fBlog" placeholder="担当者">
-        </div>
+        <input type="hidden" id="fBlog">
         <div class="field">
           <label for="fNote">備考（持ち物・連絡事項など）</label>
           <textarea id="fNote" rows="2"></textarea>
@@ -174,6 +184,40 @@
         <a id="exportDownload" class="primary-btn" download>端末に保存</a>
       </div>
     </div>
+  </div>
+
+  <div id="masterOverlay" class="modal-overlay">
+    <form id="masterForm" class="modal" novalidate>
+      <div class="modal-head">
+        <h3 id="masterTitle"></h3>
+        <button type="button" id="masterCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="form">
+        <div id="poolFields">
+          <div class="field"><label for="mName">名前</label><input type="text" id="mName"></div>
+          <div class="field"><label>使う曜日（選んだ曜日に、最初から入ります）</label><div class="seg" id="mWeekdays"><button type="button" class="seg-btn" data-dow="0">日</button><button type="button" class="seg-btn" data-dow="1">月</button><button type="button" class="seg-btn" data-dow="2">火</button><button type="button" class="seg-btn" data-dow="3">水</button><button type="button" class="seg-btn" data-dow="4">木</button><button type="button" class="seg-btn" data-dow="5">金</button><button type="button" class="seg-btn" data-dow="6">土</button></div></div>
+          <div class="field"><label for="mTime">時間（例：19:00〜20:30）</label><textarea id="mTime" rows="2"></textarea></div>
+          <div class="field"><label for="mLanes">コース（例：3コース / 4・5コース）</label><input type="text" id="mLanes"></div>
+          <div class="field"><label for="mMeeting">集合（例：1階ロビーに18:45）</label><input type="text" id="mMeeting"></div>
+          <div class="field"><label for="mNote">備考</label><textarea id="mNote" rows="2"></textarea></div>
+          <div class="field"><label>色</label><div id="mColors" class="presets"></div></div>
+        </div>
+        <div id="memberFields">
+          <div class="field">
+            <label for="mMember">名前</label>
+            <textarea id="mMember" rows="4"></textarea>
+            <p class="hint" id="mMemberHint">1行に1人ずつ入力すると、まとめて追加できます。</p>
+          </div>
+        </div>
+      </div>
+      <p id="masterError" class="pass-error" role="alert"></p>
+      <div class="modal-footer">
+        <button type="button" id="masterDeleteBtn" class="danger-btn">削除</button>
+        <span class="spacer"></span>
+        <button type="button" id="masterCancelBtn" class="ghost-btn">キャンセル</button>
+        <button type="submit" class="primary-btn">保存</button>
+      </div>
+    </form>
   </div>
 
   <div id="passOverlay" class="modal-overlay">
