@@ -294,6 +294,12 @@ function dateLabel(dateStr) {
   return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + DOW[d.getDay()] + '）';
 }
 
+/** 編集者用の画面で使う、短い日付（例：1/5(火)） */
+function shortDate(dateStr) {
+  const d = parseYmd(dateStr);
+  return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')';
+}
+
 /** 日付を選ぶ。前後の月の日なら、その月へ移動する。 */
 async function selectDay(dateStr) {
   state.selected = dateStr;
@@ -322,7 +328,7 @@ function renderDetail(cells) {
   }
 
   const head = make('div', 'detail-head');
-  head.appendChild(make('h2', '', dateLabel(cell.date)));
+  head.appendChild(make('h2', '', canEdit() ? shortDate(cell.date) : dateLabel(cell.date)));
   if (cell.holiday) head.appendChild(make('span', 'detail-holiday', cell.holiday));
   box.appendChild(head);
 
@@ -348,7 +354,7 @@ function buildDetailCard(s, dateStr) {
   card.appendChild(head);
 
   const rows = [
-    ['期間', isMultiDay(s) ? dateLabel(s.startDate) + ' 〜 ' + dateLabel(s.endDate) : ''],
+    ['期間', isMultiDay(s) ? [s.startDate, s.endDate].map(canEdit() ? shortDate : dateLabel).join(' 〜 ') : ''],
     ['場所', practice ? '' : s.place],
     ['時間', s.time],
     ['コース', s.lanes],
@@ -1132,7 +1138,7 @@ function bindEvents() {
 
 initColorPresets();
 initEditor({
-  state, store, make, dateLabel, blogName, runWrite, notify, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
+  state, store, make, dateLabel: shortDate, blogName, runWrite, notify, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
   cells: buildMonthCells,
   refresh: () => renderEditor(state.sub)
 });
