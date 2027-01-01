@@ -333,7 +333,11 @@ function renderBlogs(box) {
   }));
   if (page === 'day') renderBlogDays(box);
   if (page === 'bulk') renderBlogBulk(box);
-  if (page === 'records') renderRecords(box, { store: app.store, make: app.make, refresh: app.refresh });
+  if (page === 'records') {
+    renderRecords(box, {
+      store: app.store, make: app.make, refresh: app.refresh, posts: app.state.posts, loadPosts: app.loadPosts, retry: app.reload
+    });
+  }
 }
 
 /** 表示中の月の練習と、その担当者 */

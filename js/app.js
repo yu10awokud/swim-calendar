@@ -1,9 +1,9 @@
 import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
-import { BLOG_URL, BLOG_FROM, BLOG_WRITE_URL } from './config.js';
+import { BLOG_URL, BLOG_WRITE_URL } from './config.js';
 import { initEditor, loadMasters, mastersLoaded, renderEditor, fillPoolSelect, blogPage } from './editor.js';
-import { arrowHeading, clearRecords, countingYear, getRecords, renderRecords, resetRecordView } from './records.js';
+import { arrowHeading, clearRecords, countingYear, getRecords, postState, renderRecords, resetRecordView } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
@@ -361,7 +361,7 @@ function renderBlog(cells) {
   box.innerHTML = '';
   // 実績は、この画面を開いたときだけ読み込む
   if (state.blogTab === 'records') {
-    renderRecords(box, { store, make, refresh: showView });
+    renderRecords(box, { store, make, refresh: showView, posts: state.posts, loadPosts, retry: reload });
     return;
   }
   if (BLOG_URL) {
@@ -380,13 +380,13 @@ function renderBlog(cells) {
   cells.filter(c => c.inMonth).forEach(c => {
     c.blocks.filter(b => b.kind === 'practice' && b.s.blogUser).forEach(b => {
       const over = c.date < today;
-      const known = !!state.posts && needsPost(c.date);
-      const late = known && !state.posts.has(c.date);
+      const post = postState(c.date, state.posts);
+      const late = post === 'missing';
       const row = make('li', over && !late ? 'past' : '');
       row.appendChild(make('span', 'blog-date', dateLabel(c.date)));
       row.appendChild(make('span', 'blog-name', blogName(b.s)));
       row.appendChild(make('span', 'blog-place', b.s.place));
-      if (known) row.appendChild(make('span', late ? 'blog-state is-missing' : 'blog-state', late ? '未提出' : '提出済み'));
+      if (late || post === 'done') row.appendChild(make('span', late ? 'blog-state is-missing' : 'blog-state', late ? '未提出' : '提出済み'));
       if (!over && !nextFound) {
         row.appendChild(make('span', 'blog-next', '次の担当'));
         nextFound = true;
@@ -397,9 +397,6 @@ function renderBlog(cells) {
   if (list.children.length) box.appendChild(list);
   else box.appendChild(make('p', 'detail-empty', 'この月のブログ担当は、まだ決まっていません。'));
 }
-
-/** 記事が提出されているはずの日か（練習が終わった日だけを対象にする） */
-function needsPost(date) { return date >= BLOG_FROM && date < ymd(new Date()); }
 
 /** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。押すと担当した日が分かる。 */
 function buildMissing() {
@@ -414,7 +411,7 @@ function buildMissing() {
     text = '確認中...';
   } else {
     records.data.entries.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach(e => {
-      if (needsPost(e.date) && !state.posts.has(e.date)) people.set(e.name, (people.get(e.name) || []).concat(e));
+      if (postState(e.date, state.posts) === 'missing') people.set(e.name, (people.get(e.name) || []).concat(e));
     });
     if (!people.size) text = 'いません';
   }
@@ -1174,7 +1171,7 @@ function bindEvents() {
 
 initColorPresets();
 initEditor({
-  state, store, make, dateLabel, blogName, runWrite, notify, changeMonth, setSub, setColor, subTabs, toNextMonth, showView, PRESET_COLORS,
+  state, store, make, dateLabel, blogName, runWrite, notify, changeMonth, setSub, setColor, subTabs, toNextMonth, showView, loadPosts, reload, PRESET_COLORS,
   cells: buildMonthCells,
   refresh: () => renderEditor(state.sub)
 });

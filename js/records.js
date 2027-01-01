@@ -60,39 +60,54 @@ export function arrowHeading(make, text, labels, onStep) {
   return head;
 }
 
-/** プールの名前から「(東)」のような補足を除く（絞り込みでは同じプールとして扱う） */
-function poolOf(place) { return place.replace(/\s*[(（][^)）]*[)）]\s*$/, ''); }
+/**
+ * その日の担当のブログの状態。posts は記事がある日の Set。
+ * 'done'（提出済み）/ 'missing'（練習が終わったのに未提出）/ 'later'（練習がまだ）/ ''（判定しない・できない）
+ */
+export function postState(date, posts) {
+  const today = ymd(new Date());
+  if (!posts || date < BLOG_FROM) return '';
+  if (posts.has(date) && date <= today) return 'done';
+  return date < today ? 'missing' : 'later';
+}
 
 /**
- * 担当実績の表に出す行を返す。[{ name, former, months: [12か月分の回数], total }]
- * range は 'active'（現役）/ 'all'（全員）/ 'former'（引退）、person と pool は絞り込み（'' はすべて）、
+ * 担当実績の表に出す行を返す。[{ name, former, months: [12か月分の { done, missing, later }], total }]
+ * range は 'active'（現役）/ 'all'（全員）/ 'former'（引退）、person は絞り込み（'' はすべて）、
+ * status は ''（すべて）/ 'done'（提出済み）/ 'missing'（未提出）で、選んだときは当てはまる担当がある人だけを返す。
  * order は ''（名簿順）/ 'desc'（多い順）/ 'asc'（少ない順）。同じ回数の人は名簿順に並べる。
  */
-export function recordRows({ names, former, entries }, { range, person, pool, order }) {
+export function recordRows({ names, former, entries }, posts, { range, person, status, order }) {
   // 名簿にない名前は「全部員」のときだけ、一番下に加える
   const others = [...new Set(entries.map(e => e.name))].filter(n => !names.includes(n) && !former.includes(n));
   const people = range === 'active' ? names : range === 'former' ? former : [...names, ...former, ...others];
   const rows = people.filter(n => !person || n === person).map(name => {
-    const months = Array(12).fill(0);
-    entries.filter(e => e.name === name && (!pool || poolOf(e.place) === pool))
-      .forEach(e => { months[(Number(e.date.slice(5, 7)) - YEAR_START + 12) % 12]++; });
-    return { name, former: !names.includes(name), months, total: months.reduce((a, b) => a + b, 0) };
-  });
+    const months = Array.from({ length: 12 }, () => ({ done: 0, missing: 0, later: 0 }));
+    let total = 0;
+    entries.filter(e => e.name === name).forEach(e => {
+      const s = postState(e.date, posts);
+      if (!s || (status && s !== status)) return;
+      months[(Number(e.date.slice(5, 7)) - YEAR_START + 12) % 12][s]++;
+      total++;
+    });
+    return { name, former: !names.includes(name), months, total };
+  }).filter(r => !status || r.total);
   if (order) rows.sort((a, b) => (order === 'desc' ? b.total - a.total : a.total - b.total));
   return rows;
 }
 
 // 表の絞り込みと並び順。画面を開くたびに、現役部員・名簿順に戻す
 const shown = {};
-export function resetRecordView() { Object.assign(shown, { range: 'active', person: '', pool: '', order: '' }); }
+export function resetRecordView() { Object.assign(shown, { range: 'active', person: '', status: '', order: '' }); }
 resetRecordView();
 
-/** 担当実績の表（部員 × 月）。今の1年分を表示する */
-export function renderRecords(box, { store, make, refresh }) {
+/** 担当実績の表（部員 × 月）。今の1年分を表示する。posts は記事がある日の Set（null は読み込み前、false は失敗） */
+export function renderRecords(box, { store, make, refresh, posts, loadPosts, retry }) {
   const now = new Date();
   const year = countingYear(now);
   const item = getRecords(store, year, year, refresh);
-  if (showWaiting(box, make, item, refresh)) return;
+  if (posts === null) loadPosts();
+  if (showWaiting(box, make, posts ? item : { error: posts === false || item.error }, retry)) return;
   const area = make('div');
   box.appendChild(area);
 
@@ -109,14 +124,14 @@ export function renderRecords(box, { store, make, refresh }) {
     head.appendChild(make('h2', '', year + '年' + YEAR_START + '月〜' + end.getFullYear() + '年' + (end.getMonth() + 1) + '月'));
     area.appendChild(head);
 
-    const rows = recordRows(item.data, shown);
+    const rows = recordRows(item.data, posts, shown);
     area.appendChild(rows.length ? recordTable(make, rows, (now.getMonth() + 1 - YEAR_START + 12) % 12)
-      : make('p', 'detail-empty', '表示できる部員がいません。'));
+      : make('p', 'detail-empty', '当てはまる部員はいません。'));
   };
   draw();
 }
 
-/** 範囲の切り替えと、担当者・プール・並び順のプルダウン。変わったら onChange(変えた項目) を呼ぶ。 */
+/** 範囲の切り替えと、担当者・状態・並び順のプルダウン。変わったら onChange(変えた項目) を呼ぶ。 */
 function recordControls(make, data, onChange) {
   const box = make('div', 'record-controls');
   const seg = make('div', 'seg');
@@ -132,13 +147,11 @@ function recordControls(make, data, onChange) {
   });
   box.appendChild(seg);
 
-  const people = recordRows(data, { range: shown.range }).map(r => r.name);
-  const pools = [...new Set(data.entries.map(e => poolOf(e.place)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
-  const all = list => [['', 'すべて']].concat(list.map(n => [n, n]));
+  const people = recordRows(data, null, { range: shown.range }).map(r => r.name);
   const row = make('div', 'record-filters');
   [
-    ['person', '担当者', all(people)],
-    ['pool', 'プール', all(pools)],
+    ['person', '担当者', [['', 'すべて']].concat(people.map(n => [n, n]))],
+    ['status', '状態', [['', 'すべて'], ['done', '提出済み'], ['missing', '未提出']]],
     ['order', '並び順', [['', '名簿順'], ['desc', '多い順'], ['asc', '少ない順']]]
   ].forEach(([key, text, options]) => {
     if (!options.some(o => o[0] === shown[key])) shown[key] = ''; // 範囲を変えて、選んでいた人がいなくなったとき
@@ -160,6 +173,9 @@ function recordControls(make, data, onChange) {
   return box;
 }
 
+// 1つのマスに並べる順。黒・赤・灰色の数字で表示する
+const STATES = [['done', '提出済み'], ['missing', '未提出'], ['later', 'これから']];
+
 function recordTable(make, rows, current) {
   const table = make('table', 'records');
   const cell = (row, tag, text, className) => { const c = make(tag, className || '', text); row.appendChild(c); return c; };
@@ -180,7 +196,14 @@ function recordTable(make, rows, current) {
   rows.forEach(r => {
     const row = make('tr', r.former ? 'is-former' : '');
     cell(row, 'th', r.name).scope = 'row';
-    r.months.forEach((n, i) => cell(row, 'td', n ? String(n) : '', i === current ? 'is-now' : ''));
+    r.months.forEach((n, i) => {
+      const td = cell(row, 'td', '', i === current ? 'is-now' : '');
+      STATES.filter(([key]) => n[key]).forEach(([key, text]) => {
+        const num = make('span', 'is-' + key, String(n[key]));
+        num.title = text;
+        td.appendChild(num);
+      });
+    });
     cell(row, 'td', String(r.total), 'total');
     body.appendChild(row);
   });
