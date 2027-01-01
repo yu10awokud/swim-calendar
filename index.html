@@ -27,10 +27,25 @@
   </script>
 </head>
 <body data-view="home">
-  <nav class="tabs" aria-label="画面の切り替え">
+  <!-- パソコンだけに出す上の帯。3本線を押すと、下の nav が左のメニューとして出てくる -->
+  <div class="topbar">
+    <button type="button" id="menuBtn" class="menu-btn" aria-label="メニュー" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button type="button" id="topBrandBtn" class="brand" aria-label="京府医水泳部活動予定（ホームに戻る）"><img src="img/kpum.png" width="124" height="144" alt=""><span>京府医水泳部活動予定</span></button>
+  </div>
+  <nav id="menu" class="tabs" aria-label="画面の切り替え">
     <a href="#blog" data-tab="blog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7C10 5.4 7 4.9 3.5 5.2v12.6c3.5-.3 6.5.2 8.5 1.8M12 7c2-1.6 5-2.1 8.5-1.8v12.6c-3.5-.3-6.5.2-8.5 1.8z"/><path class="leaf" d="M12 7c2-1.6 5-2.1 8.5-1.8v12.6c-3.5-.3-6.5.2-8.5 1.8z"/></svg><span>ブログ</span></a>
     <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="roof" d="M4 11.5 12 4.5l8 7"/><path class="walls" d="M6.5 10v9.5h11V10"/></svg><span>ホーム</span></a>
     <a href="#edit" data-tab="edit"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="pencil"><path d="m4.5 19.5 1-4.5L16 4.5l3.5 3.5L9 18.5z"/><path d="m13.5 7 3.5 3.5"/></g><path class="ink" d="M4.5 21.5h8"/></svg><span>編集者用</span></a>
+    <div class="menu-sub" data-of="blog">
+      <a href="#blog" data-page="list">担当一覧</a>
+      <a href="#blog/records" data-page="records">担当実績</a>
+    </div>
+    <div class="menu-sub" data-of="edit">
+      <button type="button" data-menu="calendar">個別登録</button>
+      <button type="button" data-menu="pool">一括登録</button>
+      <button type="button" data-menu="blog">ブログ</button>
+      <button type="button" data-menu="master">マスタ</button>
+    </div>
   </nav>
 
   <div id="app">

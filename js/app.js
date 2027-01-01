@@ -541,7 +541,8 @@ function showView() {
   document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
     : canEdit() && (state.sub === 'master' || (state.sub === 'blog' && blogPage() === 'records')));
   document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
-  document.querySelectorAll('.tabs a').forEach(a => {
+  document.querySelectorAll('.menu-sub > *').forEach(b => b.classList.toggle('active', (b.dataset.menu || b.dataset.page) === (view === 'blog' ? blogTab : state.sub)));
+  document.querySelectorAll('.tabs [data-tab]').forEach(a => {
     if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
@@ -1163,7 +1164,7 @@ function bindEvents() {
   document.getElementById('nextMonth').addEventListener('click', () => changeMonth(1));
   document.getElementById('brandBtn').addEventListener('click', goToday);
   // 押したマークを動かす
-  document.querySelectorAll('.tabs a').forEach(a => a.addEventListener('click', function () {
+  document.querySelectorAll('.tabs [data-tab]').forEach(a => a.addEventListener('click', function () {
     a.classList.remove('play');
     void a.offsetWidth; // 続けて押したときも、最初から動かす
     a.classList.add('play');
@@ -1172,6 +1173,15 @@ function bindEvents() {
   document.querySelector('[data-tab=home]').addEventListener('click', function () {
     if (state.view === 'home') goToday();
   });
+  // パソコンの左のメニュー
+  document.getElementById('menuBtn').addEventListener('click', function () {
+    this.setAttribute('aria-expanded', document.body.classList.toggle('menu-open'));
+  });
+  document.getElementById('topBrandBtn').addEventListener('click', function () {
+    location.hash = 'home';
+    goToday();
+  });
+  document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => setSub(b.dataset.menu)));
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
   document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
   // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）

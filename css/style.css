@@ -210,6 +210,7 @@ a.primary-btn { text-decoration: none; display: inline-block; }
 .detail-rows dd { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* 画面の切り替え */
+.topbar, .menu-sub { display: none; }
 body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
@@ -416,19 +417,61 @@ span.row-date { font-weight: 700; }
 /* PC：カレンダーの右に詳細を並べる */
 @media (min-width: 960px) {
   body { padding-bottom: 20px; }
-  .tabs { position: static; max-width: 1280px; margin: 12px auto 0; padding: 0 12px; border: none; gap: 6px; justify-content: center; }
-  .tabs a { flex: 0 0 auto; flex-direction: row; gap: 7px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 9px; font-size: 14px; color: var(--text); }
-  .tabs a[aria-current] { border-color: var(--accent); color: var(--accent); }
-  [data-view="home"] .tabs { background: none; }
-  .tabs a { background: #fff; }
-  .tabs svg { width: 19px; height: 19px; }
+  /* 上の帯。スクロールしても残す */
+  .topbar {
+    position: sticky; top: 0; z-index: 42; display: flex; align-items: center; gap: 10px;
+    height: 62px; margin-left: calc(-1 * var(--menu)); padding: 0 14px;
+    background: #eff5ff; border-bottom: 1px solid #d3e0f8; transition: margin-left .25s ease;
+  }
+  .topbar .brand { display: flex; }
+  .menu-btn { width: 42px; height: 42px; padding: 9px; border: none; border-radius: 9px; background: none; color: var(--text); cursor: pointer; }
+  .menu-btn svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+  .menu-btn:hover { background: #dfeafd; }
+  .menu-btn:focus-visible, .menu-sub > :focus-visible { outline: 2px solid var(--accent); }
+  /* 左のメニュー。開いている間は、中身を右へ寄せる */
+  body { --menu: 0px; padding-left: var(--menu); transition: padding-left .25s ease; }
+  .menu-open { --menu: 212px; }
+  .tabs {
+    top: 62px; right: auto; width: 212px; flex-direction: column; gap: 2px; padding: 12px 10px; overflow-y: auto;
+    border: none; border-right: 1px solid var(--line);
+    transform: translateX(-100%); visibility: hidden; transition: transform .25s ease, visibility 0s .25s;
+  }
+  .menu-open .tabs { transform: none; visibility: visible; transition: transform .25s ease; }
+  .tabs [data-tab] { flex: none; flex-direction: row; gap: 13px; padding: 11px 12px; border-radius: 9px; font-size: 15px; color: var(--text); }
+  .tabs [data-tab]:hover, .menu-sub > :hover { background: #f4f6fa; }
+  .tabs [data-tab][aria-current] { background: #eff5ff; color: var(--accent); }
+  .tabs [data-tab="home"] { order: 1; }
+  .tabs [data-tab="blog"] { order: 2; }
+  .menu-sub[data-of="blog"] { order: 3; }
+  .tabs [data-tab="edit"] { order: 4; }
+  .menu-sub[data-of="edit"] { order: 5; }
+  [data-view="blog"] .menu-sub[data-of="blog"], .can-edit .menu-sub[data-of="edit"] { display: block; animation: sub .2s ease-out; }
+  .tabs .menu-sub > * {
+    display: block; width: 100%; padding: 9px 12px 9px 47px; border: none; border-radius: 9px; background: none;
+    color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  }
+  .tabs .menu-sub > .active { color: var(--accent); font-weight: 700; }
+  /* メニューと同じ内容のボタンは、メニューを開いている間は出さない */
+  .menu-open #editorTabs, .menu-open #recordsBtn, .menu-open #backBtn { display: none; }
+  /* 右上のボタンは上の帯に置く */
+  .cal-toolbar #brandBtn, [data-view="home"] .cal-toolbar::before, [data-view="home"] .cal-toolbar::after { display: none; }
+  body:not([data-view="blog"]) .cal-toolbar {
+    position: fixed; z-index: 43; top: 15px; right: max(16px, calc((100% - var(--menu) - 1280px) / 2 + 14px));
+    margin: 0; padding: 0; transition: right .25s ease;
+  }
   .can-edit .editor-tabs { max-width: 480px; margin-left: auto; margin-right: auto; }
   .save-bar { bottom: 12px; }
   #app { max-width: 1280px; }
   /* カレンダー以外は一覧なので、幅をせばめて中央に置く */
   [data-view="blog"] #app, .can-edit:not([data-sub="calendar"]) #app { max-width: 704px; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
-  .detail { margin-top: 0; position: sticky; top: 12px; }
+  .detail { margin-top: 0; position: sticky; top: 76px; }
+}
+@keyframes sub { from { opacity: 0; transform: translateY(-5px); } }
+/* メニューを開くと狭くなる幅では、詳細をカレンダーの下に置く */
+@media (min-width: 960px) and (max-width: 1239px) {
+  .menu-open .layout { display: block; }
+  .menu-open .detail { position: static; margin-top: 14px; }
 }
 
 /* 通信エラーの表示 */
@@ -492,7 +535,8 @@ span.row-date { font-weight: 700; }
 
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { background: #fff; }
-  .cal-toolbar, .error-bar, .detail, .tabs, .blog-view, .editor-tabs, .editor-view { display: none !important; }
+  body { padding-left: 0; }
+  .topbar, .cal-toolbar, .error-bar, .detail, .tabs, .blog-view, .editor-tabs, .editor-view { display: none !important; }
   .layout { display: block; }
   .day.selected { box-shadow: none; }
   .modal-overlay, .loading { display: none !important; }
