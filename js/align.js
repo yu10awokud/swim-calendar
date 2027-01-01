@@ -1,9 +1,11 @@
-// 今日からあとの登録済みの練習を、マスタの内容（コース・集合・備考・色）にそろえる。1回だけ使い、終わったら消すページ。
-// 時間がマスタと違う日は、その日だけの特別な予定とみなして変えない。入力済みの備考と、ブログ担当も変えない。
+// 登録済みの予定を今の登録方法にそろえる。1回だけ使い、終わったら消すページ。
+// ・場所に手で「オフ」と入れた日：プールの欄で「オフ」を選んだ状態にする（時間の欄に書いた理由は備考に移す）
+// ・今日からあとの練習：マスタの内容（コース・集合・備考・色）にそろえる。時間がマスタと違う日は、特別な予定とみなして変えない
 import * as store from './store.js';
 import { parseYmd, ymd } from './dates.js';
 
-const MONTHS = 12; // 今月から何か月先まで見るか
+const FIRST = new Date(2026, 6, 1); // 予定が入っている最初の月
+const MONTHS = 24;
 const LABELS = [['place', '場所'], ['lanes', 'コース'], ['meeting', '集合'], ['note', '備考'], ['color', '色']];
 const $ = id => document.getElementById(id);
 const plain = s => (s || '').replace(/[～~]/g, '〜').trim();
@@ -18,12 +20,17 @@ function dateLabel(date) {
 async function findChanges() {
   const now = new Date();
   const [{ pools }, ...months] = await Promise.all([store.loadMasters()].concat(
-    Array.from({ length: MONTHS }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1))
+    Array.from({ length: MONTHS }, (_, i) => new Date(FIRST.getFullYear(), FIRST.getMonth() + i, 1))
       .map(d => store.loadMonth(d.getFullYear(), d.getMonth() + 1))));
   const plans = new Map(months.flatMap(m => m.schedules).map(s => [s.id, s]));
   const found = { change: [], skip: [] };
-  [...plans.values()].filter(s => s.type === 'practice' && s.startDate >= ymd(now))
+  [...plans.values()].filter(s => s.type === 'practice')
     .sort((a, b) => (a.startDate < b.startDate ? -1 : 1)).forEach(s => {
+      if (/^(オフ|off)/i.test(s.place)) {
+        if (s.poolId !== 'off') found.change.push(toOff(s));
+        return;
+      }
+      if (s.startDate < ymd(now)) return;
       const pool = pools.find(p => p.id === s.poolId) || pools.find(p => p.name === s.place);
       if (!pool) return;
       const next = { ...s, poolId: pool.id, place: pool.name, time: s.time || pool.time, lanes: pool.lanes || '',
@@ -35,6 +42,14 @@ async function findChanges() {
       else if (diffs.length) found.change.push({ next, diffs });
     });
   return found;
+}
+
+/** 手で入力したオフを、プールの欄で「オフ」を選んだときと同じ内容にする */
+function toOff(s) {
+  const note = [s.time, s.note].filter(Boolean).join('\n');
+  const next = { ...s, poolId: 'off', place: 'オフ', time: '', lanes: '', meeting: '', note, color: '#38b48b', blogUser: '' };
+  const diffs = [s.place !== 'オフ' ? '表示：' + s.place + ' → オフ' : '', s.time ? '「' + s.time + '」を備考に移動' : ''].filter(Boolean);
+  return { next, diffs: diffs.length ? diffs : ['見た目はそのまま'] };
 }
 
 async function showChanges() {
