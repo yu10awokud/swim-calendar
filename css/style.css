@@ -32,6 +32,14 @@ body {
   font: inherit; font-size: 20px; font-weight: 700; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 [data-view="home"] .brand { display: flex; }
+/* ホームでは、題名の下に線を引き、線より上を画面の端までうすい青にする */
+[data-view="home"] .cal-toolbar { position: relative; margin-bottom: 14px; padding-bottom: 10px; }
+[data-view="home"] .cal-toolbar::before, [data-view="home"] .cal-toolbar::after {
+  content: ''; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0;
+  color: #eff5ff; background: currentColor; box-shadow: 0 0 0 100vmax currentColor; clip-path: inset(0 -100vmax);
+}
+[data-view="home"] .cal-toolbar::before { top: -200px; }
+[data-view="home"] .cal-toolbar::after { height: 1px; color: #d3e0f8; }
 .brand img { width: auto; height: 42px; }
 .cal-toolbar .nav-btn { width: 32px; height: 32px; font-size: 18px; padding: 0; }
 body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 6px 11px; font-size: 13px; }
@@ -411,6 +419,8 @@ span.row-date { font-weight: 700; }
   .tabs { position: static; max-width: 1280px; margin: 12px auto 0; padding: 0 12px; border: none; gap: 6px; justify-content: center; }
   .tabs a { flex: 0 0 auto; flex-direction: row; gap: 7px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 9px; font-size: 14px; color: var(--text); }
   .tabs a[aria-current] { border-color: var(--accent); color: var(--accent); }
+  [data-view="home"] .tabs { background: none; }
+  .tabs a { background: #fff; }
   .tabs svg { width: 19px; height: 19px; }
   .can-edit .editor-tabs { max-width: 480px; margin-left: auto; margin-right: auto; }
   .save-bar { bottom: 12px; }
@@ -446,7 +456,7 @@ span.row-date { font-weight: 700; }
   :root { --u: calc(100vw / 536); }
   #app { padding: calc(6 * var(--u)); }
   .cal-header { padding: calc(8 * var(--u)) calc(2 * var(--u)) calc(12 * var(--u)); }
-  .cal-toolbar { gap: 5px; margin-bottom: calc(10 * var(--u)); }
+  .cal-toolbar { gap: 5px; margin-bottom: calc(6 * var(--u)); }
   .cal-toolbar .nav-btn { width: 28px; height: 28px; font-size: 16px; }
   .cal-toolbar .ghost-btn { padding: 6px 12px; font-size: 13px; }
   body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 0 8px; height: 28px; font-size: 12px; }
