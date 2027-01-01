@@ -446,7 +446,8 @@ function renderBlogBulk(box) {
     box.appendChild(app.make('p', 'detail-empty', 'この月に、これから担当を決める日はありません。'));
     return;
   }
-  const names = sortedMembers().filter(m => m.status !== 'retired' && m.blog !== false).map(m => m.name);
+  // 自動で割り当てるのは現役プレだけ（マネは、プルダウンから選んだときだけ担当になる）
+  const names = sortedMembers().filter(m => m.status !== 'retired' && m.role !== 'manager' && m.blog !== false).map(m => m.name);
   if (!names.length) {
     box.appendChild(app.make('p', 'detail-empty', '担当できる部員が登録されていません。「マスタ」で部員を登録してください。'));
     return;
@@ -504,7 +505,7 @@ const MEMBER_LABELS = {
 
 function memberInfo(m) {
   return [m.status === 'retired' ? '引退' : '', m.grade ? m.grade + '回生' : '', MEMBER_LABELS.sex[m.sex],
-    MEMBER_LABELS.dept[m.dept], MEMBER_LABELS.role[m.role], m.blog === false ? 'ブログ対象外' : ''].filter(Boolean).join('・');
+    MEMBER_LABELS.dept[m.dept], MEMBER_LABELS.role[m.role], m.blog === false && m.role !== 'manager' ? 'ブログ対象外' : ''].filter(Boolean).join('・');
 }
 
 /** 部員の区分（押すと選ばれるボタン）。data-optional のものは、もう一度押すと未選択に戻る。 */
@@ -512,6 +513,8 @@ function setChoice(field, value) {
   const box = document.querySelector('#memberFields [data-field="' + field + '"]');
   box.dataset.value = value || '';
   box.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.value === box.dataset.value));
+  // マネは自動割り当てに入らないので、対象かどうかの選択を出さない
+  if (field === 'role') $('blogTarget').style.display = value === 'manager' ? 'none' : 'block';
 }
 
 function choice(field) { return document.querySelector('#memberFields [data-field="' + field + '"]').dataset.value; }

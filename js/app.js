@@ -3,7 +3,7 @@ import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL, BLOG_FROM } from './config.js';
 import { initEditor, loadMasters, renderEditor, fillPoolSelect, blogPage } from './editor.js';
-import { clearRecords, renderRecords } from './records.js';
+import { clearRecords, countingYear, getRecords, renderRecords } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
@@ -388,6 +388,7 @@ function renderBlog(cells) {
     link.rel = 'noopener';
     box.appendChild(link);
   }
+  if (state.view === 'blog') box.appendChild(buildMissing());
   box.appendChild(subTabs([['list', '担当予定'], ['records', '担当実績']], state.blogTab, tab => {
     state.blogTab = tab;
     showView();
@@ -399,20 +400,14 @@ function renderBlog(cells) {
   }
   box.appendChild(make('h2', '', state.month + '月のブログ担当'));
 
-  if (state.view === 'blog' && state.posts === null) loadPosts();
-  if (state.posts === false) box.appendChild(make('p', 'hint', '提出状況を読み込めませんでした。「更新」を押すと、もう一度読み込みます。'));
-
   const today = ymd(new Date());
   const list = make('ul', 'blog-list');
   let nextFound = false;
-  let missing = 0;
   cells.filter(c => c.inMonth).forEach(c => {
     c.blocks.filter(b => b.kind === 'practice' && b.s.blogUser).forEach(b => {
-      // 提出状況は、練習が終わった日だけに出す
       const over = c.date < today;
-      const known = over && c.date >= BLOG_FROM && !!state.posts;
+      const known = !!state.posts && needsPost(c.date);
       const late = known && !state.posts.has(c.date);
-      if (late) missing++;
       const row = make('li', over && !late ? 'past' : '');
       row.appendChild(make('span', 'blog-date', dateLabel(c.date)));
       row.appendChild(make('span', 'blog-name', blogName(b.s)));
@@ -425,9 +420,39 @@ function renderBlog(cells) {
       list.appendChild(row);
     });
   });
-  if (missing) box.appendChild(make('p', 'blog-missing', '未提出 ' + missing + '件'));
   if (list.children.length) box.appendChild(list);
   else box.appendChild(make('p', 'detail-empty', 'この月のブログ担当は、まだ決まっていません。'));
+}
+
+/** 記事が提出されているはずの日か（練習が終わった日だけを対象にする） */
+function needsPost(date) { return date >= BLOG_FROM && date < ymd(new Date()); }
+
+/** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。 */
+function buildMissing() {
+  const box = make('div', 'missing');
+  box.appendChild(make('span', 'missing-label', 'ブログ未提出'));
+  if (state.posts === null) loadPosts();
+  const year = countingYear(new Date());
+  const records = getRecords(store, year, year, showView);
+  let text, className = 'missing-note';
+  if (state.posts === false || records.error) {
+    text = '読み込めませんでした。「更新」を押してください。';
+  } else if (!state.posts || !records.data) {
+    text = '確認中...';
+  } else {
+    const counts = new Map();
+    records.data.entries.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach(e => {
+      if (needsPost(e.date) && !state.posts.has(e.date)) counts.set(e.name, (counts.get(e.name) || 0) + 1);
+    });
+    if (counts.size) {
+      text = [...counts].map(([name, n]) => name + (n > 1 ? '（' + n + '件）' : '')).join('、');
+      className = 'missing-names';
+    } else {
+      text = 'いません';
+    }
+  }
+  box.appendChild(make('span', className, text));
+  return box;
 }
 
 let postsLoading = false;

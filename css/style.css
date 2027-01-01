@@ -224,8 +224,17 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .blog-name { flex: 0 0 auto; font-weight: 700; }
 .blog-place { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .blog-state { flex: 0 0 auto; font-size: 12px; }
-.blog-state.is-missing, .blog-missing { color: var(--sun); font-weight: 700; }
-.blog-missing { margin: 0 0 8px; font-size: 13px; }
+.blog-state.is-missing { color: var(--sun); font-weight: 700; }
+.missing { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; line-height: 1.5; }
+.missing-label { display: block; color: var(--sun); font-size: 12px; font-weight: 700; }
+.missing-names { font-size: 16px; font-weight: 700; }
+.missing-note { color: var(--muted); font-size: 13px; }
+
+/* ブログ画面では、月の表示とボタンを1行にまとめて上に詰める */
+[data-view="blog"] .cal-header { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 8px; }
+[data-view="blog"] .cal-toolbar { margin-bottom: 0; }
+[data-view="blog"] .cal-titlebar { gap: 8px; }
+[data-view="blog"] .cal-titlebar .year { margin-left: 0; }
 .blog-next { flex: 0 0 auto; color: var(--accent); font-size: 12px; font-weight: 700; }
 .blog-list .past { color: var(--muted); }
 
