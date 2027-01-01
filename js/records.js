@@ -96,9 +96,9 @@ export function recordRows({ names, former, entries }, posts, { range, person, s
   return rows;
 }
 
-// 表の絞り込みと並び順。画面を開くたびに、現役部員・名簿順に戻す
+// 表の絞り込みと並び順。画面を開くたびに、全部員・名簿順に戻す
 const shown = {};
-export function resetRecordView() { Object.assign(shown, { range: 'active', person: '', status: '', order: '' }); }
+export function resetRecordView() { Object.assign(shown, { range: 'all', person: '', status: '', order: '' }); }
 resetRecordView();
 
 /** 担当実績の表（部員 × 月）。今の1年分を表示する。posts は記事がある日の Set（null は読み込み前、false は失敗） */
@@ -137,7 +137,7 @@ function recordControls(make, data, onChange) {
   const seg = make('div', 'seg');
   seg.setAttribute('role', 'group');
   seg.setAttribute('aria-label', '表示する部員');
-  [['active', '現役部員'], ['all', '全部員'], ['former', '引退部員']].forEach(([value, text]) => {
+  [['all', '全部員'], ['active', '現役部員'], ['former', '引退部員']].forEach(([value, text]) => {
     const b = make('button', 'seg-btn' + (shown.range === value ? ' active' : ''), text);
     b.type = 'button';
     b.dataset.key = 'range-' + value;
