@@ -1,6 +1,7 @@
 // 編集者用の画面：一括登録・ブログ・マスタ（個別登録は app.js のカレンダー）
 import { ymd, parseYmd } from './dates.js';
-import { autoAssign, fiscalYear, getRecords, renderRecords, showWaiting } from './records.js';
+import { YEAR_START } from './config.js';
+import { autoAssign, countingYear, getRecords, renderRecords, showWaiting } from './records.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 const PLAN_FIELDS = ['place', 'time', 'lanes', 'meeting', 'note', 'color'];
@@ -439,8 +440,8 @@ function renderBlogBulk(box) {
     box.appendChild(app.make('p', 'detail-empty', '担当できる部員が登録されていません。「マスタ」で部員を登録してください。'));
     return;
   }
-  // 年度が変わった直後でも、前に担当した日の古い順に割り当てられるよう、前の年度から読み込む
-  const year = fiscalYear(rows[0].date);
+  // 1年の区切りが変わった直後でも、前に担当した日の古い順に割り当てられるよう、前の1年から読み込む
+  const year = countingYear(rows[0].date);
   const item = getRecords(app.store, year - 1, year, app.refresh);
   if (showWaiting(box, app.make, item, app.refresh)) return;
   const entries = item.data.entries;
@@ -461,8 +462,8 @@ function renderBlogBulk(box) {
   const list = app.make('ul', 'rows');
   rows.forEach(r => {
     const value = values[r.id];
-    const nth = plan.filter(e => e.name === value && e.date <= r.date && fiscalYear(e.date) === fiscalYear(r.date)).length;
-    list.appendChild(blogRow(r, value ? '今年度' + nth + '回目' : '', value, '未定', v => {
+    const nth = plan.filter(e => e.name === value && e.date <= r.date && countingYear(e.date) === countingYear(r.date)).length;
+    list.appendChild(blogRow(r, value ? YEAR_START + '月から' + nth + '回目' : '', value, '未定', v => {
       const other = value && v && rows.find(x => x !== r && values[x.id] === v);
       if (other) {
         values[other.id] = value;

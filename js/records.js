@@ -1,10 +1,11 @@
 // ブログ担当の実績：読み込み・集計・表の表示・自動割り当て（閲覧者用と編集者用の両方で使う）
-import { parseYmd } from './dates.js';
+import { pad, parseYmd, ymd } from './dates.js';
+import { YEAR_START } from './config.js';
 
-/** その日が入る年度（4月始まり） */
-export function fiscalYear(date) {
+/** その日が入る1年の区切りを、始まりの年で返す（9月始まりなら、2027年1月は 2026） */
+export function countingYear(date) {
   const d = typeof date === 'string' ? parseYmd(date) : date;
-  return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+  return d.getMonth() + 1 >= YEAR_START ? d.getFullYear() : d.getFullYear() - 1;
 }
 
 const cache = new Map(); // 読み込んだ範囲 → { data, error }
@@ -12,7 +13,7 @@ const cache = new Map(); // 読み込んだ範囲 → { data, error }
 export function clearRecords() { cache.clear(); }
 
 /**
- * from年度からto年度までの担当の記録を返す。まだ読み込んでいなければ読み込みを始め、終わったら onReady を呼ぶ。
+ * from年からto年までの区切りの担当の記録を返す。まだ読み込んでいなければ読み込みを始め、終わったら onReady を呼ぶ。
  * 返り値は { data: { names, entries: [{ id, date, name }] } }、{ error: true }、{}（読み込み中）のどれか。
  */
 export function getRecords(store, from, to, onReady) {
@@ -20,7 +21,7 @@ export function getRecords(store, from, to, onReady) {
   if (!cache.has(key)) {
     const item = {};
     cache.set(key, item);
-    store.loadBlogRecords(from + '-04-01', (to + 1) + '-03-31')
+    store.loadBlogRecords(from + '-' + pad(YEAR_START) + '-01', ymd(new Date(to + 1, YEAR_START - 1, 0)))
       .then(data => { item.data = data; }, err => { console.error(err); item.error = true; })
       .then(onReady);
   }
@@ -40,13 +41,14 @@ export function showWaiting(box, make, item, onRetry) {
   return true;
 }
 
-let shownYear = fiscalYear(new Date());
+let shownYear = countingYear(new Date());
 
 /** 担当実績の表（部員 × 月） */
 export function renderRecords(box, { store, make, refresh }) {
   const head = make('div', 'record-head');
-  head.appendChild(make('h2', '', shownYear + '年度の担当回数'));
-  [['‹', -1, '前の年度'], ['›', 1, '次の年度']].forEach(([text, step, label]) => {
+  const end = new Date(shownYear + 1, YEAR_START - 1, 0);
+  head.appendChild(make('h2', '', shownYear + '年' + YEAR_START + '月〜' + end.getFullYear() + '年' + (end.getMonth() + 1) + '月'));
+  [['‹', -1, '前の1年'], ['›', 1, '次の1年']].forEach(([text, step, label]) => {
     const b = make('button', 'nav-btn', text);
     b.type = 'button';
     b.setAttribute('aria-label', label);
@@ -59,27 +61,28 @@ export function renderRecords(box, { store, make, refresh }) {
   if (showWaiting(box, make, item, refresh)) return;
   const { names, entries } = item.data;
 
-  // 今の部員を先に並べ、引退した人などは、その年度に担当があるときだけ下に加える
+  // 今の部員を先に並べ、引退した人などは、その1年に担当があるときだけ下に加える
   const counts = new Map(names.map(n => [n, Array(12).fill(0)]));
   entries.forEach(e => {
     if (!counts.has(e.name)) counts.set(e.name, Array(12).fill(0));
-    counts.get(e.name)[(Number(e.date.slice(5, 7)) + 8) % 12]++;
+    counts.get(e.name)[(Number(e.date.slice(5, 7)) - YEAR_START + 12) % 12]++;
   });
   if (!counts.size) {
-    box.appendChild(make('p', 'detail-empty', 'この年度の担当の記録はありません。'));
+    box.appendChild(make('p', 'detail-empty', 'この1年の担当の記録はありません。'));
     return;
   }
 
   const now = new Date();
-  const current = fiscalYear(now) === shownYear ? (now.getMonth() + 9) % 12 : -1;
+  const current = countingYear(now) === shownYear ? (now.getMonth() + 1 - YEAR_START + 12) % 12 : -1;
   const table = make('table', 'records');
   const cell = (row, tag, text, className) => { const c = make(tag, className || '', text); row.appendChild(c); return c; };
   const months = make('tr');
   cell(months, 'th', '').scope = 'col';
   for (let i = 0; i < 12; i++) {
-    const th = cell(months, 'th', String((i + 3) % 12 + 1), i === current ? 'is-now' : '');
+    const month = (i + YEAR_START - 1) % 12 + 1;
+    const th = cell(months, 'th', String(month), i === current ? 'is-now' : '');
     th.scope = 'col';
-    th.setAttribute('aria-label', (i + 3) % 12 + 1 + '月');
+    th.setAttribute('aria-label', month + '月');
   }
   cell(months, 'th', '計').scope = 'col';
   const thead = make('thead');
@@ -101,7 +104,7 @@ export function renderRecords(box, { store, make, refresh }) {
 
 /**
  * 担当回数の少ない人から順に割り当てる。
- * 比べる順番は、その月の回数 → その年度の回数 → 最後に担当した日の古さ → 名簿の順。
+ * 比べる順番は、その月の回数 → その1年の回数 → 最後に担当した日の古さ → 名簿の順。
  * （その月の回数を先に比べるのは、入部したばかりの人に同じ月の担当が続かないようにするため）
  */
 export function autoAssign(dates, names, entries) {
@@ -115,7 +118,7 @@ export function autoAssign(dates, names, entries) {
         name,
         score: [
           own.filter(e => e.date.slice(0, 7) === date.slice(0, 7)).length,
-          own.filter(e => fiscalYear(e.date) === fiscalYear(date)).length,
+          own.filter(e => countingYear(e.date) === countingYear(date)).length,
           own.reduce((last, e) => (e.date > last ? e.date : last), '')
         ]
       };
