@@ -265,7 +265,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 [data-view="blog"].no-month .cal-toolbar { display: none; }
 [data-view="blog"].no-month .cal-header { display: block; padding-top: 2px; padding-bottom: 0; }
 .back-btn:focus-visible { outline: 2px solid var(--accent); }
-#recordsTitle { display: none; margin: 0; color: var(--sun); font-size: 20px; line-height: 1.2; }
+#recordsTitle { display: none; margin: 0; font-size: 20px; line-height: 1.2; }
 [data-view="blog"].no-month #recordsTitle { display: block; }
 [data-view="blog"] .cal-titlebar .year { margin-left: 0; }
 .blog-next { flex: 0 0 auto; color: var(--accent); font-size: 12px; font-weight: 700; }

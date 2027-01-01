@@ -7,6 +7,7 @@ const PLAN_FIELDS = ['place', 'time', 'lanes', 'meeting', 'note', 'color'];
 
 let app = null;                          // app.js から受け取る関数など
 let masters = { pools: [], members: [], weekdays: {}, blogDays: [] };
+let loaded = false;
 // weekdays：曜日 → プールのidを優先順に並べたもの　blogDays：ブログ担当を前もって決める曜日
 const poolDrafts = {};                   // 日付 → 登録前の内容（null は「練習なし」）
 const blogDrafts = {};                   // 予定のid → 登録前の担当者（個別修正）
@@ -56,11 +57,15 @@ export function blogPage() { return page; }
 
 export async function loadMasters() {
   masters = await app.store.loadMasters();
+  loaded = true;
 }
+
+export function mastersLoaded() { return loaded; }
 
 export function renderEditor(sub) {
   const box = $('editorView');
   box.innerHTML = '';
+  if (!loaded) return; // 読み込めなかったときは、画面の上にエラーが出ている
   if (sub === 'pool') renderPools(box);
   if (sub === 'blog') renderBlogs(box);
   if (sub === 'master') renderMasters(box);
@@ -306,7 +311,7 @@ async function savePools(rows) {
   if (remove.length && !confirm(remove.length + '日分の練習を削除します。よろしいですか？')) return;
   const save = rows.filter(r => r.status !== 'remove').map(r => ({
     ...(r.practice || {}), ...r.plan,
-    id: r.practice ? r.practice.id : '', type: 'practice', title: '', recurrence: 'none', bulk: true,
+    id: r.practice ? r.practice.id : '', type: 'practice', title: '', bulk: true,
     startDate: r.date, endDate: r.date
   }));
   const month = app.state.month;
@@ -336,8 +341,8 @@ function blogRows() {
   const rows = [];
   app.cells().filter(c => c.inMonth).forEach(c => {
     // 練習が休みの日（オフ）は、担当が入っているときだけ出す
-    c.blocks.filter(b => b.kind === 'practice' && (b.s.blogUser || !/^オフ/.test(b.s.place))).forEach(b => {
-      rows.push({ id: b.s.id, date: c.date, dow: c.dow, holiday: c.holiday, place: b.s.place, saved: app.blogName(b.s) });
+    c.blocks.filter(b => b.kind === 'practice' && (b.s.blogUser || !/^(オフ|off)/i.test(b.s.place))).forEach(b => {
+      rows.push({ id: b.s.id, rev: b.s._rev, date: c.date, dow: c.dow, holiday: c.holiday, place: b.s.place, saved: app.blogName(b.s) });
     });
   });
   return rows;
@@ -391,7 +396,7 @@ function blogRow(r, sub, value, options, onChange) {
 async function saveBlogRows(changed, valueOf) {
   const month = app.state.month;
   const done = await app.runWrite('登録', () => app.store.saveBlogs(
-    changed.map(r => ({ id: r.id, date: r.date, blogUser: valueOf(r) }))));
+    changed.map(r => ({ id: r.id, rev: r.rev, blogUser: valueOf(r) }))));
   if (done) app.notify(month + '月のブログ担当を' + changed.length + '日分、登録しました');
   return done;
 }

@@ -2,12 +2,11 @@ import { pad, ymd, parseYmd, addDays } from './dates.js';
 import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL, BLOG_FROM, BLOG_WRITE_URL } from './config.js';
-import { initEditor, loadMasters, renderEditor, fillPoolSelect, blogPage } from './editor.js';
+import { initEditor, loadMasters, mastersLoaded, renderEditor, fillPoolSelect, blogPage } from './editor.js';
 import { arrowHeading, clearRecords, countingYear, getRecords, renderRecords, resetRecordView } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
-const EXTRA_FIELDS = ['lanes', 'meeting', 'note'];
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
                      'July', 'August', 'September', 'October', 'November', 'December'];
@@ -16,8 +15,6 @@ const state = {
   year: 0,
   month: 0,
   schedules: [],
-  overrides: [],
-  overrideMap: {},
   holidays: HOLIDAYS,
   view: 'home',          // 'home' / 'blog' / 'edit'
   sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master'
@@ -44,7 +41,7 @@ function showLoading(on) {
 let target = { year: 0, month: 0 };
 let loadSeq = 0;
 
-function cacheKey(year, month) { return 'swim-calendar:' + year + '-' + pad(month); }
+function cacheKey(year, month) { return 'swim-calendar2:' + year + '-' + pad(month); }
 
 function saveCache(year, month, data) {
   try { localStorage.setItem(cacheKey(year, month), JSON.stringify(data)); } catch (e) { /* 保存できなくても表示はできる */ }
@@ -58,11 +55,6 @@ function applyData(year, month, data) {
   state.year = year;
   state.month = month;
   state.schedules = data.schedules;
-  state.overrides = data.overrides;
-  state.overrideMap = {};
-  state.overrides.forEach(function (ov) {
-    state.overrideMap[ov.masterId + '|' + ov.date] = ov;
-  });
   render();
 }
 
@@ -82,6 +74,7 @@ async function load(year, month) {
     applyData(year, month, data);
     saveCache(year, month, data);
     showError('');
+    if (state.isEditor && !mastersLoaded()) showMastersError();
     return true;
   } catch (err) {
     if (seq !== loadSeq) return false;
@@ -92,7 +85,7 @@ async function load(year, month) {
       applyData(year, month, cached);
       showError(label + '前回読み込んだ内容を表示しています。');
     } else {
-      if (!state.year) applyData(year, month, { schedules: [], overrides: [] });
+      if (!state.year) applyData(year, month, { schedules: [] });
       showError(label + '通信環境を確認して、再試行してください。');
     }
     document.getElementById('retryBtn').onclick = function () { load(year, month); };
@@ -103,41 +96,21 @@ async function load(year, month) {
   }
 }
 
+/** 予定に加えて、プールや部員の登録内容も最新にする */
+async function reloadAll() {
+  await reload();
+  if (!state.isEditor) return;
+  await refreshMasters();
+  showView();
+}
+
 function reload() {
   clearRecords();
   state.posts = null;
   return load(state.year, state.month);
 }
 
-function getOverride(masterId, dateStr) {
-  return state.overrideMap[masterId + '|' + dateStr] || null;
-}
-
-function effective(s, dateStr) {
-  if (s.recurrence !== 'weekly') return s;
-  const ov = getOverride(s.id, dateStr);
-  if (!ov) return s;
-  const m = Object.assign({}, s);
-  m.title = ov.title;
-  m.place = ov.place;
-  m.blogUser = ov.blogUser;
-  m.time = ov.time;
-  m.color = ov.color || s.color;
-  // コース・集合・備考は、その日だけの指定があるときだけ上書きする
-  EXTRA_FIELDS.forEach(f => { m[f] = ov[f] ?? s[f]; });
-  m._hidden = ov.hidden;
-  m._ovDate = dateStr;
-  return m;
-}
-
 function occursOn(s, dateStr) {
-  const date = parseYmd(dateStr);
-  if (s.recurrence === 'weekly') {
-    if (date.getDay() !== Number(s.weekday) || date < parseYmd(s.startDate)) return false;
-    const ov = getOverride(s.id, dateStr);
-    if (ov && ov.hidden) return false;
-    return true;
-  }
   if (s.type === 'event') {
     return dateStr >= s.startDate && dateStr <= (s.endDate || s.startDate);
   }
@@ -150,8 +123,7 @@ function schedulesOnDate(dateStr) {
 }
 
 function isMultiDay(s) {
-  return s.type === 'event' && s.recurrence === 'none' &&
-         s.endDate && s.endDate !== s.startDate;
+  return s.type === 'event' && s.endDate && s.endDate !== s.startDate;
 }
 
 function buildMonthCells() {
@@ -189,8 +161,8 @@ function buildMonthCells() {
     if (inMonth) {
 
       const md = mdMap[dStr];
-      const practices = schedulesOnDate(dStr).filter(s => s.type === 'practice').map(s => effective(s, dStr));
-      const events = schedulesOnDate(dStr).filter(s => s.type === 'event' && !isMultiDay(s)).map(s => effective(s, dStr));
+      const practices = schedulesOnDate(dStr).filter(s => s.type === 'practice');
+      const events = schedulesOnDate(dStr).filter(s => s.type === 'event' && !isMultiDay(s));
       if (md) cell.blocks.push({ kind: 'md', color: md.color, title: md.title, sched: md.sched });
       practices.forEach(p => cell.blocks.push({ kind: 'practice', color: p.color, s: p }));
       events.forEach(e => cell.blocks.push({ kind: 'event', color: e.color, s: e }));
@@ -543,9 +515,31 @@ function showView() {
 /** パスワードを入力済みかどうかを調べて、画面に反映する */
 async function refreshEditor() {
   state.isEditor = await store.isEditor();
-  if (state.isEditor) await loadMasters();
+  if (state.isEditor) await refreshMasters();
   editorKnown = true;
   showView();
+}
+
+/** プール・曜日・部員の登録内容を読み込む */
+async function refreshMasters() {
+  try {
+    await loadMasters();
+  } catch (err) {
+    console.error(err);
+    if (isExpired(err)) {
+      await store.lock();
+      state.isEditor = false;
+    } else showMastersError();
+  }
+}
+
+function showMastersError() {
+  showError('プールと部員の一覧を読み込めませんでした。通信環境を確認して、再試行してください。');
+  document.getElementById('retryBtn').onclick = async () => {
+    showError('');
+    await refreshMasters();
+    showView();
+  };
 }
 
 const openedNext = new Set();
@@ -991,6 +985,12 @@ async function submitPassphrase(e) {
 let writing = false;
 
 /** パスワードを確かめてから書き込み、終わったら予定を読み直す。成功したら true。失敗しても入力内容は残す。 */
+/** パスワードが変わるなどして、編集できなくなったときのエラーか */
+function isExpired(err) {
+  return ['permission-denied', 'unauthenticated', 'auth/user-token-expired',
+          'auth/user-not-found', 'auth/user-disabled'].includes(err.code);
+}
+
 async function runWrite(label, write) {
   if (writing) return;
   writing = true;
@@ -1014,8 +1014,7 @@ async function runWrite(label, write) {
           await reload();
           return;
         }
-        const expired = ['permission-denied', 'unauthenticated', 'auth/user-token-expired',
-                         'auth/user-not-found', 'auth/user-disabled'].includes(err.code);
+        const expired = isExpired(err);
         if (expired && attempt === 0) {
           await store.lock();
           // パスワードが変わった可能性があるので、もう一度だけ入力してもらう
@@ -1067,7 +1066,6 @@ function saveModal() {
     blogUser: document.getElementById('fBlog').value,
     time: document.getElementById('fTime').value,
     color: modal.color,
-    recurrence: 'none',
     startDate: start,
     endDate: end,
     ...readExtraFields()
@@ -1118,7 +1116,7 @@ function bindEvents() {
   document.getElementById('prevMonth').addEventListener('click', () => changeMonth(-1));
   document.getElementById('nextMonth').addEventListener('click', () => changeMonth(1));
   document.getElementById('todayBtn').addEventListener('click', goToday);
-  document.getElementById('reloadBtn').addEventListener('click', reload);
+  document.getElementById('reloadBtn').addEventListener('click', reloadAll);
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
   document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
   // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）
@@ -1128,7 +1126,7 @@ function bindEvents() {
   // 別の画面から戻ってきたときは、自動で最新にする（編集中は除く）
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && !writing &&
-        !document.querySelector('.modal-overlay.show')) reload();
+        !document.querySelector('.modal-overlay.show')) reloadAll();
   });
 
   document.getElementById('passForm').addEventListener('submit', submitPassphrase);

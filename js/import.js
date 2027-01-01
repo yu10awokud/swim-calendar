@@ -1,125 +1,152 @@
-// スプレッドシートからコピーした内容（タブ区切り）を読み取り、予定として登録する。
-import * as store from './store.js';
-import { ymd, parseYmd, addDays } from './dates.js';
+// 「毎週の予定」を1日ずつの予定に置き換え、プール・曜日・部員を登録する（新しい画面に切り替えるときに1回だけ使う）。
+// 部員の名前などは公開リポジトリに入れず、このページを開くリンクの「#d=」の後ろで受け取る（サーバーには送られない）。
+import * as fb from './vendor/firebase.js';
+import { FIREBASE_CONFIG, EDITOR_EMAIL } from './config.js';
+import { addDays, parseYmd, viewMonths, ymd } from './dates.js';
 
-const SCHEDULE_COLS = ['id', 'title', 'startDate', 'endDate', 'color', 'type', 'place', 'blogUser', 'time', 'recurrence', 'weekday'];
-const OVERRIDE_COLS = ['masterId', 'date', 'title', 'place', 'blogUser', 'time', 'color', 'hidden'];
-
-/** タブ区切りの文字を行と列に分ける（セル内の改行は "..." で囲まれている） */
-function parseTsv(text) {
-  const rows = [[]];
-  let cell = '', quoted = false;
-  const t = text.replace(/\r\n?/g, '\n');
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (quoted) {
-      if (c === '"' && t[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"' && cell === '') quoted = true;
-    else if (c === '\t') { rows[rows.length - 1].push(cell); cell = ''; }
-    else if (c === '\n') { rows[rows.length - 1].push(cell); cell = ''; rows.push([]); }
-    else cell += c;
-  }
-  rows[rows.length - 1].push(cell);
-  return rows.filter(r => r.some(v => v.trim() !== ''));
+const app = fb.initializeApp(FIREBASE_CONFIG, 'editor');
+const auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
+const db = fb.getFirestore(app);
+if (FIREBASE_CONFIG.emulator) { // 試験用（公開サイトでは使わない）
+  fb.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  fb.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
 }
 
-function toObjects(text, cols, sheetName) {
-  const rows = parseTsv(text);
-  if (!rows.length) return [];
-  const head = rows[0].map(v => v.trim());
-  const missing = cols.filter(c => !head.includes(c));
-  if (missing.length) throw new Error('「' + sheetName + '」の見出しの行が見つかりません。シート全体をコピーして貼り付けてください。');
-  return rows.slice(1).map((r, i) => {
-    const o = { _row: i + 2 };
-    cols.forEach(c => { o[c] = (r[head.indexOf(c)] || '').trim(); });
-    return o;
+const $ = id => document.getElementById(id);
+const readAll = async name => (await fb.getDocs(fb.collection(db, name))).docs.map(d => ({ id: d.id, raw: d.data() }));
+const nameOf = v => (v || '').replace(/^Ⓑ\s*/, '').replace(/^[？?]+$/, '');
+const timeOf = v => (v || '').replace(/[～~]/g, '〜');
+
+/** リンクに入っている設定。{ end, fixes: { 日付: [今の名前, 直した名前] }, pools, weekdays, members } */
+function readSetup() {
+  const code = new URLSearchParams(location.hash.slice(1)).get('d');
+  if (!code) return null;
+  const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function single(v, bulk) {
+  return {
+    title: v.title || '', startDate: v.startDate, endDate: v.endDate || v.startDate, color: v.color,
+    type: v.type, place: v.place || '', blogUser: nameOf(v.blogUser), time: timeOf(v.time),
+    recurrence: 'none', weekday: null, months: viewMonths(v.startDate, v.endDate || v.startDate),
+    lanes: v.lanes || '', meeting: v.meeting || '', note: v.note || '', poolId: '', bulk
+  };
+}
+
+/** 今の予定から、書き込む内容を作る。毎週の予定は setup.end までを1日ずつにする。 */
+function convert(schedules, overrides, setup) {
+  const weekly = schedules.filter(s => s.raw.recurrence === 'weekly');
+  const plans = schedules.filter(s => s.raw.recurrence !== 'weekly').map(s => {
+    const data = single(s.raw, s.raw.bulk === true);
+    return { id: s.id, data, changed: data.blogUser !== (s.raw.blogUser || '') || data.time !== (s.raw.time || '') };
   });
-}
-
-function normDate(v) {
-  const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(v);
-  if (!m) return '';
-  const s = m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
-  return ymd(parseYmd(s)) === s ? s : '';
-}
-
-function normColor(v) { return /^#[0-9a-f]{6}$/i.test(v) ? v : ''; }
-// 「7:20」だけのセルは、シートが時刻として「7:20:00」に変えるので元に戻す
-function normTime(v) { return v.replace(/^(\d{1,2}:\d{2}):00$/, '$1'); }
-
-function readInput() {
-  const problems = [];
-  const schedules = [], overrides = [];
-  toObjects(document.getElementById('schedulesText').value, SCHEDULE_COLS, '予定').forEach(r => {
-    const where = '「予定」' + r._row + '行目：';
-    const start = normDate(r.startDate);
-    let end = normDate(r.endDate) || start;
-    if (!r.id) { problems.push(where + 'id が空のため取り込みません（今の予定表にも表示されていません）'); return; }
-    if (!start) { problems.push(where + '開始日を読み取れないため取り込みません'); return; }
-    if (end < start) { problems.push(where + '終了日が開始日より前のため、1日だけの予定にします'); end = start; }
-    if (parseYmd(end) > addDays(parseYmd(start), 730)) { problems.push(where + '期間が2年を超えるため取り込みません'); return; }
-    if (r.recurrence === 'weekly' && r.weekday !== '' && Number(r.weekday) !== parseYmd(start).getDay()) {
-      problems.push(where + '曜日の番号と開始日の曜日が違うため取り込みません'); return;
+  const put = (w, date, ov, bulk) => {
+    const own = ov ? { ...ov.raw, color: ov.raw.color || w.raw.color } : {};
+    const extra = Object.fromEntries(['lanes', 'meeting', 'note'].map(f => [f, own[f] ?? w.raw[f]]));
+    plans.push({ id: w.id + '_' + date, data: single({ ...w.raw, ...own, ...extra, startDate: date, endDate: date }, bulk), changed: true });
+  };
+  weekly.forEach(w => {
+    const changes = new Map(overrides.filter(o => o.raw.masterId === w.id).map(o => [o.raw.date, o]));
+    for (let d = parseYmd(w.raw.startDate); ymd(d) <= setup.end; d = addDays(d, 7)) {
+      const ov = changes.get(ymd(d));
+      if (!ov || !ov.raw.hidden) put(w, ymd(d), ov, true);
     }
-    schedules.push({
-      id: r.id, title: r.title, startDate: start, endDate: end, color: normColor(r.color),
-      type: r.type === 'practice' ? 'practice' : 'event', place: r.place, blogUser: r.blogUser,
-      time: normTime(r.time), recurrence: r.recurrence === 'weekly' ? 'weekly' : 'none'
-    });
+    // それより後ろは、先に変更が入っている日だけを写す（残りは一括登録で入れる）
+    changes.forEach((ov, date) => { if (date > setup.end && !ov.raw.hidden) put(w, date, ov, false); });
   });
-  const ids = new Set(schedules.map(s => s.id));
-  toObjects(document.getElementById('overridesText').value, OVERRIDE_COLS, '例外').forEach(r => {
-    const where = '「例外」' + r._row + '行目：';
-    const date = normDate(r.date);
-    if (!r.masterId || !date) { problems.push(where + '予定の id か日付を読み取れないため取り込みません'); return; }
-    if (!ids.has(r.masterId)) { problems.push(where + '元の予定が無いため取り込みません'); return; }
-    overrides.push({
-      masterId: r.masterId, date: date, title: r.title, place: r.place, blogUser: r.blogUser,
-      time: normTime(r.time), color: normColor(r.color), hidden: r.hidden.toLowerCase() === 'true'
-    });
+
+  const skipped = [];
+  let fixed = 0;
+  Object.entries(setup.fixes).forEach(([date, [before, after]]) => {
+    const own = plans.filter(p => p.data.type === 'practice' && p.data.startDate === date);
+    if (own.length === 1 && own[0].data.blogUser === before) {
+      own[0].data.blogUser = after;
+      own[0].changed = true;
+      fixed++;
+    } else skipped.push(date);
   });
-  return { schedules, overrides, problems };
+  return { weekly, plans, fixed, skipped };
 }
 
-const result = document.getElementById('result');
-const importBtn = document.getElementById('importBtn');
-let checked = null;
+async function migrate(setup) {
+  const [schedules, overrides, members] = await Promise.all(['schedules', 'overrides', 'members'].map(readAll));
+  const { weekly, plans } = convert(schedules, overrides, setup);
+  if (!weekly.length && !overrides.length && members.length) return false;
 
-document.getElementById('checkBtn').addEventListener('click', () => {
-  checked = null;
-  importBtn.disabled = true;
-  try {
-    const d = readInput();
-    if (!d.schedules.length) throw new Error('取り込める予定がありません。「予定」シートの内容を貼り付けてください。');
-    const weekly = d.schedules.filter(s => s.recurrence === 'weekly').length;
-    result.textContent = '取り込む内容：\n・予定 ' + d.schedules.length + '件（うち毎週 ' + weekly + '件）\n・「この日だけ」の変更 ' + d.overrides.length + '件\n' +
-      (d.problems.length ? '\n確認が必要な行：\n' + d.problems.join('\n') : '\n問題のある行はありません。');
-    checked = d;
-    importBtn.disabled = false;
-  } catch (err) {
-    result.textContent = err.message;
+  // 1つにまとめて書き込むので、途中で失敗したときは何も変わらない
+  const batch = fb.writeBatch(db);
+  let count = 0;
+  const set = (name, id, data) => { batch.set(fb.doc(db, name, id), data); count++; };
+  const stamp = { updatedAt: fb.serverTimestamp() };
+
+  plans.filter(p => p.changed).forEach(p => set('schedules', p.id, { ...p.data, ...stamp }));
+  const now = new Date().toISOString().replace(/[:.]/g, '-');
+  [['schedules', schedules], ['overrides', overrides]].forEach(([name, docs]) => {
+    docs.forEach(d => set('backup', now + '_' + name + '_' + d.id, { from: name, id: d.id, data: d.raw }));
+  });
+  weekly.forEach(w => { batch.delete(fb.doc(db, 'schedules', w.id)); count++; });
+  overrides.forEach(o => { batch.delete(fb.doc(db, 'overrides', o.id)); count++; });
+
+  if (!members.length) {
+    const pools = setup.pools.map((p, i) => ({ id: 'pool' + i, name: p[0], time: p[1] || '' }));
+    pools.forEach(({ id, ...p }, i) => set('pools', id,
+      { ...p, lanes: '', meeting: '', note: '', color: '#4f86ff', order: i, ...stamp }));
+    Object.entries(setup.weekdays).forEach(([dow, [names, blog]]) => set('weekdays', dow,
+      { pools: names.map(n => pools.find(p => p.name === n).id), blog, ...stamp }));
+    const list = setup.members.map(([name, grade, sex, dept, role, status]) =>
+      ({ name, grade, sex, dept, role, status, blog: true }));
+    list.forEach((m, i) => set('members', 'member' + i, { ...m, order: i, ...stamp }));
+    const roster = status => list.filter(m => m.status === status).sort((a, b) => b.grade - a.grade).map(m => m.name);
+    set('public', 'roster', { active: roster('active'), former: roster('retired'), ...stamp });
   }
-});
+  if (count > 500) throw new Error('too many writes: ' + count);
+  await batch.commit();
+  return true;
+}
 
-['schedulesText', 'overridesText'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => { checked = null; importBtn.disabled = true; });
-});
+const setup = readSetup();
 
-importBtn.addEventListener('click', async () => {
-  importBtn.disabled = true;
-  result.textContent = '取り込み中です。このままお待ちください...';
+async function start() {
+  if (!setup) {
+    $('summary').textContent = 'このページは、お渡ししたリンクから開いてください。';
+    return;
+  }
+  const [schedules, overrides] = await Promise.all(['schedules', 'overrides'].map(readAll));
+  const { weekly, plans, fixed, skipped } = convert(schedules, overrides, setup);
+  if (!weekly.length && !overrides.length) {
+    $('summary').textContent = '予定の移し替えは終わっています。このページは閉じてください。';
+    return;
+  }
+  const end = parseYmd(setup.end);
+  $('summary').textContent = [
+    '・毎週の予定 ' + weekly.length + '件を、' + (end.getMonth() + 1) + '/' + end.getDate() + 'まで1日ずつの予定にします（予定は全部で' + plans.length + '件になります）',
+    '・ブログ担当の名前を ' + fixed + '件直します' + (skipped.length ? '（' + skipped.join('、') + ' は、今の内容が変わっているため直しません）' : ''),
+    '・プール ' + setup.pools.length + 'か所と、部員 ' + setup.members.length + '人を登録します',
+    '・元の予定は、控えとして残します'
+  ].join('\n');
+  $('form').hidden = false;
+}
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('startBtn').disabled = true;
+  $('result').textContent = '移し替えています。このままお待ちください...';
   try {
-    const pass = document.getElementById('pass').value;
-    if (pass || !(await store.isEditor())) await store.unlock(pass);
-    const r = await store.importAll(checked.schedules, checked.overrides);
-    result.textContent = '完了しました。\n・新しく取り込んだもの ' + r.added + '件\n・既にあったため飛ばしたもの ' + r.skipped + '件';
+    await fb.signInWithEmailAndPassword(auth, EDITOR_EMAIL, $('pass').value);
+    const done = await migrate(setup);
+    $('form').hidden = true;
+    $('result').textContent = done ? '完了しました。Claudeに「移し替え完了」とお伝えください。' : '予定の移し替えは、すでに終わっています。';
   } catch (err) {
     console.error(err);
-    const auth = String(err.code).startsWith('auth/') && err.code !== 'auth/network-request-failed';
-    result.textContent = auth ? 'パスワードが違います。入力し直して、もう一度「取り込む」を押してください。'
-      : '取り込みに失敗しました。もう一度「取り込む」を押してください（二重には登録されません）。';
-    importBtn.disabled = false;
+    const wrong = String(err.code).startsWith('auth/') && err.code !== 'auth/network-request-failed';
+    $('result').textContent = wrong ? 'パスワードが違います。もう一度入力してください。'
+      : '移し替えできませんでした。ページを再読み込みして、もう一度お試しください。（' + (err.code || err.message) + '）';
+    $('startBtn').disabled = false;
   }
+});
+
+start().catch(err => {
+  console.error(err);
+  $('summary').textContent = '今の予定を読み込めませんでした。ページを再読み込みしてください。';
 });
