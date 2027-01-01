@@ -173,9 +173,6 @@ function renderPools(box) {
   const rows = poolRows();
   const shown = rows.filter(r => showAllDays || r.plan || r.practice || r.events.length || r.date in poolDrafts);
   box.appendChild(app.make('h2', '', app.state.month + '月の一括登録'));
-  if (rows.some(r => r.status === 'new')) {
-    box.appendChild(app.make('p', 'hint', 'いつもの曜日どおりに入っています。違う日だけ変更してください。'));
-  }
 
   const list = app.make('ul', 'rows');
   shown.forEach(r => list.appendChild(poolRow(r)));
@@ -466,9 +463,6 @@ function renderBlogBulk(box) {
   }
   const values = bulk.values;
 
-  if (rows.some(r => !r.saved)) {
-    box.appendChild(app.make('p', 'hint', '担当回数の少ない人から入っています。変えると、その人がほかの日に入っている場合は入れ替わります。'));
-  }
   const others = entries.filter(e => !rows.some(r => r.id === e.id));
   const plan = others.concat(rows.map(r => ({ id: r.id, date: r.date, name: values[r.id] })));
   const list = app.make('ul', 'rows');
@@ -523,7 +517,6 @@ const NUMBERS = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 
 function renderMasters(box) {
   box.appendChild(app.make('h2', '', '曜日ごとのプール'));
-  box.appendChild(app.make('p', 'hint', '①が、一括登録で最初から選ばれます。Ⓑは、ブログ担当を前もって決める曜日です。'));
   const weekdays = app.make('ul', 'rows');
   DOW.forEach((name, dow) => {
     const li = app.make('li', 'row');
@@ -544,7 +537,6 @@ function renderMasters(box) {
   box.appendChild(weekdays);
 
   box.appendChild(app.make('h2', '', 'プール'));
-  box.appendChild(app.make('p', 'hint', '選んだときに入る、時間などの基本情報です。変更しても、登録済みの予定は変わりません。'));
   const pools = app.make('ul', 'rows');
   masters.pools.forEach(p => {
     const li = app.make('li', 'row');
@@ -645,7 +637,7 @@ function openMaster(kind, item) {
   } else {
     $('mMember').value = v.name || '';
     $('mMember').rows = item ? 1 : 4;
-    $('mMemberHint').style.display = item ? 'none' : 'block';
+    $('mMemberLabel').textContent = item ? '名前' : '名前（1行に1人）';
     $('mGrade').value = v.grade || (item ? '' : '1');
     setChoice('status', v.status || 'active');
     setChoice('blog', v.blog === false ? 'no' : 'yes');

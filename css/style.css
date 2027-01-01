@@ -225,14 +225,22 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .blog-place { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .blog-state { flex: 0 0 auto; font-size: 12px; }
 .blog-state.is-missing { color: var(--sun); font-weight: 700; }
-.missing { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; line-height: 1.5; }
-.missing.is-alert { border-color: #f0c3bb; background: #fff5f3; color: #a3241c; }
-.missing-label { margin: 0; font-size: 12px; font-weight: 700; }
+.missing { margin-top: 12px; line-height: 1.5; }
+.missing-label { margin: 0; font-size: 13px; font-weight: 700; }
 .missing-note { margin: 0; color: var(--muted); font-size: 13px; }
-.missing-names { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
+/* エラーの表示と同じように、薄い赤の帯にする */
+.missing.is-alert {
+  display: grid; grid-template-columns: 18px 1fr; gap: 0 10px;
+  padding: 11px 12px 7px; border-radius: 9px; background: #fdeae8; color: #b3261e;
+}
+.missing.is-alert::before {
+  content: '!'; height: 18px; margin-top: 1px; border-radius: 50%; background: #d93025; color: #fff;
+  font-size: 12px; font-weight: 700; line-height: 18px; text-align: center;
+}
+.missing-names { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 16px; }
 .missing-name {
-  padding: 6px 11px; border: none; border-radius: 6px; background: #ffd5ce; color: #a3241c;
-  font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  padding: 5px 0; border: none; background: none; color: inherit;
+  font: inherit; font-size: 15px; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .missing-name:focus-visible { outline: 2px solid var(--sun); outline-offset: 1px; }
 .missing-modal { max-width: 340px; margin-top: 22vh; }

@@ -100,7 +100,6 @@ export function renderRecords(box, { store, make, refresh }) {
   });
   table.appendChild(body);
   box.appendChild(table);
-  box.appendChild(make('p', 'hint', '数字は月ごとの回数です。これからの担当予定も含みます。'));
 }
 
 /**

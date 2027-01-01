@@ -323,7 +323,6 @@ function renderDetail(cells) {
   box.innerHTML = '';
   const cell = cells.find(c => c.date === state.selected);
   if (!cell) {
-    box.appendChild(make('p', 'detail-empty', '日付を押すと、くわしい予定が表示されます。'));
     return;
   }
 
@@ -436,8 +435,7 @@ function needsPost(date) { return date >= BLOG_FROM && date < ymd(new Date()); }
 /** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。押すと担当した日が分かる。 */
 function buildMissing() {
   const box = make('div', 'missing');
-  const label = make('p', 'missing-label', 'ブログ未提出');
-  box.appendChild(label);
+  box.appendChild(make('p', 'missing-label', 'ブログ未提出'));
   if (state.posts === null) loadPosts();
   const year = countingYear(new Date());
   const records = getRecords(store, year, year, showView);
@@ -453,7 +451,6 @@ function buildMissing() {
     });
     if (people.size) {
       box.classList.add('is-alert');
-      label.textContent = 'ブログ未提出（名前を押すと、担当した日が出ます）';
       const names = make('div', 'missing-names');
       people.forEach((entries, name) => {
         const b = make('button', 'missing-name', name + (entries.length > 1 ? '（' + entries.length + '件）' : ''));
@@ -472,7 +469,7 @@ function buildMissing() {
 
 /** 未提出の担当を、ポップアップで表示する */
 function showMissing(name, entries) {
-  document.getElementById('missingTitle').textContent = name + 'さんの未提出ブログ';
+  document.getElementById('missingTitle').textContent = name;
   const list = document.getElementById('missingList');
   list.innerHTML = '';
   entries.forEach(e => list.appendChild(make('li', '', shortDate(e.date) + (e.place ? '：' + e.place : ''))));

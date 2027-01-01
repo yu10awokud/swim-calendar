@@ -181,16 +181,14 @@
           <div class="field"><label>色</label><div id="mColors" class="presets"></div></div>
         </div>
         <div id="weekdayFields">
-          <p class="hint">上にあるほど優先です。一番上のプールが、一括登録で最初から選ばれます。</p>
           <ul id="wdList" class="rows"></ul>
           <div class="field"><label for="wdAdd">プールを加える</label><select id="wdAdd" class="select"></select></div>
           <div class="field"><label class="check"><input type="checkbox" id="wdBlog">ブログ担当を前もって決める曜日</label></div>
         </div>
         <div id="memberFields">
           <div class="field">
-            <label for="mMember">名前</label>
+            <label for="mMember" id="mMemberLabel">名前</label>
             <textarea id="mMember" rows="4"></textarea>
-            <p class="hint" id="mMemberHint">1行に1人ずつ入力すると、まとめて追加できます。下の内容は全員に同じものが入ります。</p>
           </div>
           <div class="field"><label>状態</label><div class="seg" data-field="status"><button type="button" class="seg-btn" data-value="active">現役</button><button type="button" class="seg-btn" data-value="retired">引退</button></div></div>
           <div class="field"><label for="mGrade">回生</label><select id="mGrade" class="select"><option value="">登録なし</option><option value="1">1回生</option><option value="2">2回生</option><option value="3">3回生</option><option value="4">4回生</option><option value="5">5回生</option><option value="6">6回生</option></select></div>
