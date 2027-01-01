@@ -217,13 +217,16 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .blog-view h2 { margin: 18px 0 6px; }
 .blog-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .blog-list li {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px;
+  display: flex; align-items: baseline; gap: 12px;
   padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: 14px;
 }
-.blog-date { min-width: 7.4em; }
-.blog-name { font-weight: 700; }
-.blog-place { color: var(--muted); font-size: 13px; }
-.blog-next { margin-left: auto; color: var(--accent); font-size: 12px; font-weight: 700; }
+.blog-date { flex: 0 0 7.4em; }
+.blog-name { flex: 0 0 auto; font-weight: 700; }
+.blog-place { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blog-state { flex: 0 0 auto; font-size: 12px; }
+.blog-state.is-missing, .blog-missing { color: var(--sun); font-weight: 700; }
+.blog-missing { margin: 0 0 8px; font-size: 13px; }
+.blog-next { flex: 0 0 auto; color: var(--accent); font-size: 12px; font-weight: 700; }
 .blog-list .past { color: var(--muted); }
 
 /* 編集者用の中の切り替え */

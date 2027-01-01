@@ -400,19 +400,26 @@ function renderBlog(cells) {
   const today = ymd(new Date());
   const list = make('ul', 'blog-list');
   let nextFound = false;
+  let missing = 0;
   cells.filter(c => c.inMonth).forEach(c => {
     c.blocks.filter(b => b.kind === 'practice' && b.s.blogUser).forEach(b => {
-      const row = make('li', c.date < today ? 'past' : '');
+      // 提出状況は、練習が終わった日だけに出す
+      const over = c.date < today;
+      const late = over && !b.s.blogDone;
+      if (late) missing++;
+      const row = make('li', over && !late ? 'past' : '');
       row.appendChild(make('span', 'blog-date', dateLabel(c.date)));
       row.appendChild(make('span', 'blog-name', blogName(b.s)));
       row.appendChild(make('span', 'blog-place', b.s.place));
-      if (c.date >= today && !nextFound) {
+      if (over) row.appendChild(make('span', late ? 'blog-state is-missing' : 'blog-state', late ? '未提出' : '提出済み'));
+      if (!over && !nextFound) {
         row.appendChild(make('span', 'blog-next', '次の担当'));
         nextFound = true;
       }
       list.appendChild(row);
     });
   });
+  if (missing) box.appendChild(make('p', 'blog-missing', '未提出 ' + missing + '件'));
   if (list.children.length) box.appendChild(list);
   else box.appendChild(make('p', 'detail-empty', 'この月のブログ担当は、まだ決まっていません。'));
 }
@@ -978,8 +985,11 @@ function saveModal() {
     if (parseYmd(end) > addDays(parseYmd(start), 730)) { alert('期間は2年以内にしてください'); return; }
   }
 
+  const before = state.schedules.find(s => s.id === state.editing) || {};
   const rec = {
     id: state.editing || '',
+    bulk: !!before.bulk,
+    blogDone: !!before.blogDone,
     type: modal.type,
     title: document.getElementById('fTitle').value,
     place: document.getElementById('fPlace').value,
