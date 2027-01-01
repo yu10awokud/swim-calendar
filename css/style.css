@@ -253,6 +253,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .records thead th { color: var(--muted); font-size: 12px; }
 .records th:first-child { width: 19%; text-align: left; overflow-wrap: anywhere; }
 .records tbody th { font-weight: 700; }
+.records .is-former { color: var(--muted); }
 .records .is-now { background: #eef3ff; }
 .records .total { font-weight: 700; }
 .records th:last-child, .records .total { width: 8%; }

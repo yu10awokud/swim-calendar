@@ -148,8 +148,9 @@ function samePlan(a, b) { return PLAN_FIELDS.every(f => (a[f] || '') === (b[f] |
 function poolRows() {
   const today = ymd(new Date());
   const days = app.cells().filter(c => c.inMonth);
-  // まだ1日も登録していない月だけ、最初から候補を入れる（練習をなくした日に、また候補が出ないように）
-  const untouched = !days.some(c => c.blocks.some(b => b.kind === 'practice'));
+  // まだ一括登録をしていない月だけ、最初から候補を入れる（練習をなくした日に、また候補が出ないように）。
+  // 休館日などを先に個別登録していても、残りの日には候補を入れる。
+  const untouched = !days.some(c => c.blocks.some(b => b.kind === 'practice' && b.s.bulk));
   return days.map(c => {
     const block = c.blocks.find(b => b.kind === 'practice');
     const practice = block ? block.s : null;
@@ -226,7 +227,7 @@ function poolRow(r) {
   left.appendChild(date);
   if (r.plan && r.plan.time) {
     const time = app.make('span', 'row-time', r.plan.time);
-    if (pool && pool.time !== r.plan.time) time.classList.add('differs');
+    if (pool && !sameText(pool.time, r.plan.time)) time.classList.add('differs');
     left.appendChild(time);
   }
   top.appendChild(left);
@@ -258,10 +259,16 @@ function poolRow(r) {
   return li;
 }
 
+/** 波線の種類の違い（～と〜）は、同じ内容とみなす */
+function sameText(a, b) {
+  const plain = s => (s || '').replace(/[～~]/g, '〜').trim();
+  return plain(a) === plain(b);
+}
+
 /** コース・集合・備考のうち、マスタと違うものだけを返す */
 function differences(plan, pool) {
   return [['lanes', 'コース'], ['meeting', '集合'], ['note', '備考']]
-    .filter(([f]) => (plan[f] || '') !== (pool[f] || ''))
+    .filter(([f]) => !sameText(plan[f], pool[f]))
     .map(([f, label]) => label + '：' + (plan[f] || 'なし'));
 }
 
@@ -297,7 +304,7 @@ async function savePools(rows) {
   if (remove.length && !confirm(remove.length + '日分の練習を削除します。よろしいですか？')) return;
   const save = rows.filter(r => r.status !== 'remove').map(r => ({
     ...(r.practice || {}), ...r.plan,
-    id: r.practice ? r.practice.id : '', type: 'practice', title: '', recurrence: 'none',
+    id: r.practice ? r.practice.id : '', type: 'practice', title: '', recurrence: 'none', bulk: true,
     startDate: r.date, endDate: r.date
   }));
   const month = app.state.month;

@@ -88,7 +88,7 @@ export function renderRecords(box, { store, make, refresh }) {
 
   const body = make('tbody');
   counts.forEach((list, name) => {
-    const row = make('tr');
+    const row = make('tr', names.includes(name) ? '' : 'is-former');
     cell(row, 'th', name).scope = 'row';
     list.forEach((n, i) => cell(row, 'td', n ? String(n) : '', i === current ? 'is-now' : ''));
     cell(row, 'td', String(list.reduce((a, b) => a + b, 0)), 'total');
