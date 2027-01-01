@@ -3,7 +3,7 @@ import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL, BLOG_FROM, BLOG_WRITE_URL } from './config.js';
 import { initEditor, loadMasters, renderEditor, fillPoolSelect, blogPage } from './editor.js';
-import { arrowHeading, clearRecords, countingYear, getRecords, renderRecords } from './records.js';
+import { arrowHeading, clearRecords, countingYear, getRecords, renderRecords, resetRecordView } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
@@ -513,7 +513,10 @@ function showView() {
   const [name, page] = location.hash.slice(1).split('/');
   const view = ['home', 'blog', 'edit'].includes(name) ? name : 'home';
   const blogTab = view === 'blog' && page === 'records' ? 'records' : 'list';
-  if (view !== state.view || blogTab !== state.blogTab) window.scrollTo(0, 0);
+  if (view !== state.view || blogTab !== state.blogTab) {
+    window.scrollTo(0, 0);
+    resetRecordView();
+  }
   state.view = view;
   state.blogTab = blogTab;
   document.body.dataset.view = view;
@@ -557,6 +560,7 @@ function toNextMonth(key) {
 /** 編集者用の中の画面を切り替える */
 function setSub(sub) {
   state.sub = sub;
+  resetRecordView();
   if (sub === 'pool') toNextMonth('pool');
   window.scrollTo(0, 0);
   showView();

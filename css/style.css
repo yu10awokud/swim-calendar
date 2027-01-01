@@ -260,11 +260,12 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   display: none; min-height: 40px; padding: 8px 12px 8px 2px; border: none; background: none; color: var(--accent);
   font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-[data-view="blog"].no-month .back-btn { display: block; }
+.back-btn svg { width: 12px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-view="blog"].no-month .back-btn { display: flex; align-items: center; gap: 7px; }
 [data-view="blog"].no-month .cal-toolbar { display: none; }
 [data-view="blog"].no-month .cal-header { display: block; padding-top: 2px; padding-bottom: 0; }
 .back-btn:focus-visible { outline: 2px solid var(--accent); }
-#recordsTitle { display: none; margin: 0; font-size: 20px; line-height: 1.2; }
+#recordsTitle { display: none; margin: 0; color: var(--sun); font-size: 20px; line-height: 1.2; }
 [data-view="blog"].no-month #recordsTitle { display: block; }
 [data-view="blog"] .cal-titlebar .year { margin-left: 0; }
 .blog-next { flex: 0 0 auto; color: var(--accent); font-size: 12px; font-weight: 700; }
@@ -294,6 +295,14 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 /* 月が変わっても矢印が動かないように、見出しの幅は「12月」の長さに合わせておく */
 .record-head { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
 .record-head h2, .blog-view .record-head h2, .editor-view .record-head h2 { min-width: 8.3em; margin: 0; text-align: center; white-space: nowrap; }
+.record-controls { margin-top: 12px; }
+.record-controls .seg { display: flex; }
+.record-controls .seg-btn { flex: 1; padding: 9px 2px; }
+.record-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.record-filters span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.record-filters .select { width: 100%; }
+.record-filters .is-on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.record-controls + .record-head { margin-top: 18px; }
 .records { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
 .records th, .records td { padding: 8px 0; border-bottom: 1px solid var(--line); text-align: center; font-weight: 400; }
 .records thead th { color: var(--muted); font-size: 12px; }

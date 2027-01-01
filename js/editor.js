@@ -1,7 +1,6 @@
 // 編集者用の画面：一括登録・ブログ・マスタ（個別登録は app.js のカレンダー）
 import { ymd, parseYmd } from './dates.js';
-import { YEAR_START } from './config.js';
-import { arrowHeading, autoAssign, countingYear, getRecords, renderRecords, showWaiting } from './records.js';
+import { arrowHeading, autoAssign, countingYear, getRecords, renderRecords, resetRecordView, showWaiting } from './records.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
 const PLAN_FIELDS = ['place', 'time', 'lanes', 'meeting', 'note', 'color'];
@@ -323,6 +322,7 @@ async function savePools(rows) {
 function renderBlogs(box) {
   box.appendChild(app.subTabs([['day', '個別修正'], ['bulk', '一括登録'], ['records', '担当実績']], page, v => {
     page = v;
+    resetRecordView();
     if (v === 'bulk') app.toNextMonth('blog');
     app.showView();
   }));
@@ -475,7 +475,7 @@ function renderBlogBulk(box) {
   rows.forEach(r => {
     const value = values[r.id];
     const nth = plan.filter(e => e.name === value && e.date <= r.date && countingYear(e.date) === countingYear(r.date)).length;
-    list.appendChild(blogRow(r, value ? YEAR_START + '月から' + nth + '回目' : '', value, memberOptions(value, '未定', { withRetired: false }), v => {
+    list.appendChild(blogRow(r, value ? nth + '回目' : '', value, memberOptions(value, '未定', { withRetired: false }), v => {
       const other = value && v && rows.find(x => x !== r && values[x.id] === v);
       if (other) {
         values[other.id] = value;
