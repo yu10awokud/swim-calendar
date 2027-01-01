@@ -21,7 +21,7 @@ const state = {
   holidays: HOLIDAYS,
   view: 'home',          // 'home' / 'blog' / 'edit'
   sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master'
-  blogTab: 'list',       // ブログ画面の中の画面：'list'（担当予定）/ 'records'（担当実績）
+  blogTab: 'list',       // ブログ画面の中の画面：'list'（担当一覧）/ 'records'（担当実績）
   posts: null,           // ブログに記事がある練習日。読み込む前は null、読み込めなかったら false
   selected: '',          // 詳細を表示している日
   isEditor: false,       // この端末でパスワードを入力済みか
@@ -382,7 +382,7 @@ function blogName(s) { return (s.blogUser || '').replace(/^Ⓑ\s*/, ''); }
 
 // ===== ブログ画面 =====
 
-/** ブログへのリンクと、担当予定または担当実績を表示する */
+/** ブログへのリンクと、担当一覧または担当実績を表示する */
 function renderBlog(cells) {
   const box = document.getElementById('blogView');
   box.innerHTML = '';
@@ -394,16 +394,21 @@ function renderBlog(cells) {
     box.appendChild(link);
   }
   if (state.view === 'blog') box.appendChild(buildMissing());
-  box.appendChild(subTabs([['list', '担当予定'], ['records', '担当実績']], state.blogTab, tab => {
-    state.blogTab = tab;
-    showView();
-  }));
   // 実績は、この画面を開いたときだけ読み込む
   if (state.blogTab === 'records') {
     if (state.view === 'blog') renderRecords(box, { store, make, refresh: showView });
     return;
   }
-  box.appendChild(make('h2', '', state.month + '月のブログ担当'));
+  const head = make('div', 'record-head');
+  head.appendChild(make('h2', '', state.month + '月の担当一覧'));
+  [['‹', -1, '前の月'], ['›', 1, '次の月']].forEach(([text, step, label]) => {
+    const b = make('button', 'nav-btn', text);
+    b.type = 'button';
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', () => changeMonth(step));
+    head.appendChild(b);
+  });
+  box.appendChild(head);
 
   const today = ymd(new Date());
   const list = make('ul', 'blog-list');
@@ -440,7 +445,7 @@ function buildMissing() {
   let text = '';
   const people = new Map();
   if (state.posts === false || records.error) {
-    text = '読み込めませんでした。「更新」を押してください。';
+    text = '読み込めませんでした';
   } else if (!state.posts || !records.data) {
     text = '確認中...';
   } else {
@@ -454,6 +459,12 @@ function buildMissing() {
   box.appendChild(make('span', 'missing-label', 'ブログ未提出'));
   if (text) {
     box.appendChild(make('span', 'missing-note', text));
+    if (state.posts === false || records.error) {
+      const retry = make('button', 'ghost-btn', '再試行');
+      retry.type = 'button';
+      retry.addEventListener('click', reload);
+      box.appendChild(retry);
+    }
     return box;
   }
   box.type = 'button';
@@ -523,6 +534,7 @@ function showView() {
   // 月に関係しない画面では、月の表示と切り替えボタンを隠す
   document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
     : canEdit() && (state.sub === 'master' || (state.sub === 'blog' && blogPage() === 'records')));
+  document.getElementById('recordsBtn').textContent = state.blogTab === 'records' ? '担当一覧' : '担当実績';
   document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
   document.querySelectorAll('.tabs a').forEach(a => {
     if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
@@ -1117,6 +1129,10 @@ function bindEvents() {
   document.getElementById('todayBtn').addEventListener('click', goToday);
   document.getElementById('reloadBtn').addEventListener('click', reload);
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
+  document.getElementById('recordsBtn').addEventListener('click', () => {
+    state.blogTab = state.blogTab === 'records' ? 'list' : 'records';
+    showView();
+  });
   window.addEventListener('hashchange', showView);
 
   // 別の画面から戻ってきたときは、自動で最新にする（編集中は除く）

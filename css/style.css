@@ -229,6 +229,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .missing-label, .missing-note, .missing-names { display: block; }
 .missing-label { font-size: 13px; font-weight: 700; line-height: 18px; }
 .missing-note { color: var(--muted); font-size: 13px; }
+.missing .ghost-btn { margin-top: 6px; }
 /* エラーの表示と同じように、薄い赤の帯にする */
 .missing.is-alert {
   display: grid; grid-template-columns: 18px 1fr; align-items: center; gap: 3px 8px; width: 100%;
@@ -253,6 +254,10 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 [data-view="blog"] .cal-header { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 8px; }
 [data-view="blog"] .cal-toolbar { margin-bottom: 0; }
 [data-view="blog"] .cal-titlebar { gap: 8px; }
+/* 上のボタンは「担当実績」だけにし、月の切り替えは一覧の見出しの横に置く */
+[data-view="blog"] .cal-toolbar > :not(#recordsBtn), body:not([data-view="blog"]) #recordsBtn { display: none; }
+#recordsTitle { display: none; margin: 0; font-size: 20px; line-height: 1.2; }
+[data-view="blog"].no-month #recordsTitle { display: block; }
 [data-view="blog"] .cal-titlebar .year { margin-left: 0; }
 .blog-next { flex: 0 0 auto; color: var(--accent); font-size: 12px; font-weight: 700; }
 .blog-list .past { color: var(--muted); }
@@ -273,8 +278,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 .sub-tabs button.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 700; }
 .sub-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.blog-view .sub-tabs { margin-top: 16px; }
-.blog-view .sub-tabs ~ h2 { margin-top: 0; }
+.blog-view .record-head { margin-top: 18px; }
 
 /* 担当実績 */
 .record-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
