@@ -63,11 +63,11 @@ function showError(text) {
   document.getElementById('errorBar').classList.toggle('show', !!text);
 }
 
-/** 指定した月を読み込んで表示する。成功したら true。 */
-async function load(year, month) {
+/** 指定した月を読み込んで表示する。成功したら true。quiet なら、読み込み中や失敗の表示を出さない。 */
+async function load(year, month, quiet) {
   const seq = ++loadSeq;
   target = { year: year, month: month };
-  showLoading(true);
+  if (!quiet) showLoading(true);
   try {
     const data = await store.loadMonth(year, month);
     if (seq !== loadSeq) return false; // 読み込み中に別の月へ移動した
@@ -79,6 +79,7 @@ async function load(year, month) {
   } catch (err) {
     if (seq !== loadSeq) return false;
     console.error(err);
+    if (quiet) return false;
     const label = year + '年' + month + '月の予定を読み込めませんでした。';
     const cached = readCache(year, month);
     if (cached) {
@@ -92,8 +93,13 @@ async function load(year, month) {
     target = { year: state.year, month: state.month };
     return false;
   } finally {
-    if (seq === loadSeq) showLoading(false);
+    if (!quiet && seq === loadSeq) showLoading(false);
   }
+}
+
+/** 読み込み中・保存中・入力中か */
+function isBusy() {
+  return writing || !!document.querySelector('.modal-overlay.show, #loading.show');
 }
 
 /** 予定に加えて、プールや部員の登録内容も最新にする */
@@ -1021,7 +1027,7 @@ async function runWrite(label, write) {
           continue;
         }
         if (err.code === 'timeout') {
-          alert('通信に時間がかかりすぎています。' + label + 'できたかどうかを「更新」ボタンで確認してください。');
+          alert('通信に時間がかかりすぎています。' + label + 'できたかどうかを、ページを再読み込みして確認してください。');
         } else if (expired) {
           alert(label + 'できませんでした。文字数が多すぎないか確認してください。');
         } else {
@@ -1116,7 +1122,6 @@ function bindEvents() {
   document.getElementById('prevMonth').addEventListener('click', () => changeMonth(-1));
   document.getElementById('nextMonth').addEventListener('click', () => changeMonth(1));
   document.getElementById('todayBtn').addEventListener('click', goToday);
-  document.getElementById('reloadBtn').addEventListener('click', reloadAll);
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
   document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
   // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）
@@ -1125,9 +1130,14 @@ function bindEvents() {
 
   // 別の画面から戻ってきたときは、自動で最新にする（編集中は除く）
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && !writing &&
-        !document.querySelector('.modal-overlay.show')) reloadAll();
+    if (document.visibilityState === 'visible' && !isBusy()) reloadAll();
   });
+  // 開いたままのときも、5分ごとに最新にする（選んでいる途中の画面は除く）
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && !isBusy() && state.view !== 'edit' && state.blogTab === 'list') {
+      load(state.year, state.month, true);
+    }
+  }, 5 * 60 * 1000);
 
   document.getElementById('passForm').addEventListener('submit', submitPassphrase);
   document.getElementById('passCancelBtn').addEventListener('click', () => closePassphrase(false));
