@@ -17,7 +17,7 @@ export const BLOG_URL = 'https://kpumswim.jugem.jp/';
 // 「ブログを書く」で開く、ブログの管理者ページ
 export const BLOG_WRITE_URL = 'https://kpumswim.jugem.jp/manage/';
 
-// ブログの提出状況を表示する最初の日（これより前の練習は対象にしない）
+// ブログの担当回数と提出状況を数え始める日（これより前の練習は対象にしない）
 export const BLOG_FROM = '2026-09-01';
 
 // ブログの担当回数を数え始める月（幹部交代の月）。ここから1年ごとに区切る

@@ -1,6 +1,6 @@
 // ブログ担当の実績：読み込み・集計・表の表示・自動割り当て（閲覧者用と編集者用の両方で使う）
 import { pad, parseYmd, ymd } from './dates.js';
-import { YEAR_START } from './config.js';
+import { BLOG_FROM, YEAR_START } from './config.js';
 
 /** その日が入る1年の区切りを、始まりの年で返す（9月始まりなら、2027年1月は 2026） */
 export function countingYear(date) {
@@ -14,6 +14,7 @@ export function clearRecords() { cache.clear(); }
 
 /**
  * from年からto年までの区切りの担当の記録を返す。まだ読み込んでいなければ読み込みを始め、終わったら onReady を呼ぶ。
+ * BLOG_FROM より前の担当は、数に入れない。
  * 返り値は { data: { names, former, entries: [{ id, date, name }] } }、{ error: true }、{}（読み込み中）のどれか。
  * names は現役、former は引退した部員の名前（どちらも名簿の順）。
  */
@@ -22,7 +23,8 @@ export function getRecords(store, from, to, onReady) {
   if (!cache.has(key)) {
     const item = {};
     cache.set(key, item);
-    store.loadBlogRecords(from + '-' + pad(YEAR_START) + '-01', ymd(new Date(to + 1, YEAR_START - 1, 0)))
+    const start = from + '-' + pad(YEAR_START) + '-01';
+    store.loadBlogRecords(start < BLOG_FROM ? BLOG_FROM : start, ymd(new Date(to + 1, YEAR_START - 1, 0)))
       .then(data => { item.data = data; }, err => { console.error(err); item.error = true; })
       .then(onReady);
   }
@@ -42,8 +44,6 @@ export function showWaiting(box, make, item, onRetry) {
   return true;
 }
 
-let shownYear = countingYear(new Date());
-
 /** 左右の矢印ではさんだ見出し。labels は [左, 右] の読み上げ用の名前 */
 export function arrowHeading(make, text, labels, onStep) {
   const head = make('div', 'record-head');
@@ -60,13 +60,17 @@ export function arrowHeading(make, text, labels, onStep) {
   return head;
 }
 
-/** 担当実績の表（部員 × 月） */
+/** 担当実績の表（部員 × 月）。今の1年分を表示する */
 export function renderRecords(box, { store, make, refresh }) {
-  const end = new Date(shownYear + 1, YEAR_START - 1, 0);
-  const title = shownYear + '年' + YEAR_START + '月〜' + end.getFullYear() + '年' + (end.getMonth() + 1) + '月';
-  box.appendChild(arrowHeading(make, title, ['前の1年', '次の1年'], step => { shownYear += step; refresh(); }));
+  const now = new Date();
+  const year = countingYear(now);
+  const end = new Date(year + 1, YEAR_START - 1, 0);
+  const title = year + '年' + YEAR_START + '月〜' + end.getFullYear() + '年' + (end.getMonth() + 1) + '月';
+  const head = make('div', 'record-head');
+  head.appendChild(make('h2', '', title));
+  box.appendChild(head);
 
-  const item = getRecords(store, shownYear, shownYear, refresh);
+  const item = getRecords(store, year, year, refresh);
   if (showWaiting(box, make, item, refresh)) return;
   const { names, former, entries } = item.data;
 
@@ -81,8 +85,7 @@ export function renderRecords(box, { store, make, refresh }) {
     return;
   }
 
-  const now = new Date();
-  const current = countingYear(now) === shownYear ? (now.getMonth() + 1 - YEAR_START + 12) % 12 : -1;
+  const current = (now.getMonth() + 1 - YEAR_START + 12) % 12;
   const table = make('table', 'records');
   const cell = (row, tag, text, className) => { const c = make(tag, className || '', text); row.appendChild(c); return c; };
   const months = make('tr');
