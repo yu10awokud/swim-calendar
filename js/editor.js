@@ -1,4 +1,4 @@
-// 編集者用の画面：プール登録・ブログ担当・マスタ
+// 編集者用の画面：一括登録・ブログ・マスタ（個別登録は app.js のカレンダー）
 import { ymd, parseYmd } from './dates.js';
 
 const DOW = ['日', '月', '火', '水', '木', '金', '土'];
@@ -8,7 +8,7 @@ let app = null;                          // app.js から受け取る関数な�
 let masters = { pools: [], members: [] };
 const poolDrafts = {};                   // 日付 → 登録前の内容（null は「練習なし」）
 const blogDrafts = {};                   // 予定のid → 登録前の担当者
-const opened = new Set();                // プール登録で内容を開いている日
+const opened = new Set();                // 一括登録で内容を開いている日
 let showAllDays = false;
 let editingMaster = null;                // { kind: 'pool' | 'member', item }
 
@@ -88,7 +88,7 @@ function summary(p) {
   return [p.time && p.time.replace(/\n/g, ' / '), p.lanes, p.meeting].filter(Boolean).join('・');
 }
 
-// ===== プール登録 =====
+// ===== 一括登録 =====
 
 function fromPool(pool) {
   const plan = { poolId: pool.id, place: pool.name };
@@ -128,13 +128,13 @@ function poolRows() {
   });
 }
 
-const STATUS = { done: '登録済み', new: '未登録', change: '変更あり', remove: '削除します', none: '' };
-
 function renderPools(box) {
   const rows = poolRows();
   const shown = rows.filter(r => showAllDays || r.plan || r.practice || r.events.length || r.date in poolDrafts);
-  box.appendChild(app.make('h2', '', app.state.month + '月のプール登録'));
-  box.appendChild(app.make('p', 'hint', 'マスタの曜日に合わせて、プールが最初から選ばれています。確認して、下の「まとめて登録」を押してください。'));
+  box.appendChild(app.make('h2', '', app.state.month + '月の一括登録'));
+  if (rows.some(r => r.status === 'new')) {
+    box.appendChild(app.make('p', 'hint', 'いつもの曜日どおりに入っています。違う日だけ変更してください。'));
+  }
 
   const list = app.make('ul', 'rows');
   shown.forEach(r => list.appendChild(poolRow(r)));
@@ -160,7 +160,7 @@ function renderPools(box) {
 
 function isTodo(r) { return ['new', 'change', 'remove'].includes(r.status); }
 
-/** 下の帯の件数と、各行の「変更あり」などを更新する（入力中の欄を消さないよう、一覧は作り直さない） */
+/** 下の帯の件数を更新する（入力中の欄を消さないよう、一覧は作り直さない） */
 function updatePoolBar() {
   const rows = poolRows();
   const count = s => rows.filter(r => r.status === s).length;
@@ -168,12 +168,6 @@ function updatePoolBar() {
     .filter(x => x[1]).map(x => x[0] + ' ' + x[1] + '日').join('・') || '登録していない練習はありません';
   document.querySelector('.save-bar span').textContent = text;
   document.querySelector('.save-bar button').disabled = !rows.some(isTodo);
-  rows.forEach(r => {
-    const el = document.querySelector('[data-status="' + r.date + '"]');
-    if (!el) return;
-    el.textContent = STATUS[r.status];
-    el.className = 'status is-' + r.status;
-  });
 }
 
 function setPlan(date, plan) {
@@ -184,21 +178,30 @@ function setPlan(date, plan) {
 function poolRow(r) {
   const li = app.make('li', 'row');
   const top = app.make('div', 'row-top');
-  const date = app.make('span', 'row-date', app.dateLabel(r.date));
+  const pool = r.plan && masters.pools.find(p => p.id === r.plan.poolId);
+
+  const left = app.make('div', 'row-date');
+  const date = app.make('b', '', app.dateLabel(r.date));
   if (r.dow === 0 || r.holiday) date.classList.add('is-sun');
   else if (r.dow === 6) date.classList.add('is-sat');
-  top.appendChild(date);
+  left.appendChild(date);
+  if (r.plan && r.plan.time) {
+    const time = app.make('span', 'row-time', r.plan.time);
+    if (pool && pool.time !== r.plan.time) time.classList.add('differs');
+    left.appendChild(time);
+  }
+  top.appendChild(left);
 
   // マスタにない場所で登録済みの日は、その場所も選べるようにしておく
   const options = [['', '練習なし']].concat(masters.pools.map(p => [p.id, p.name]));
   if (r.plan && !r.plan.poolId) options.push(['other', r.plan.place || '練習']);
   top.appendChild(select(options, r.plan ? r.plan.poolId || 'other' : '', app.dateLabel(r.date) + 'のプール', v => {
-    const pool = masters.pools.find(p => p.id === v);
-    if (!pool) opened.delete(r.date);
-    setPlan(r.date, pool ? fromPool(pool) : null);
+    const chosen = masters.pools.find(p => p.id === v);
+    if (!chosen) opened.delete(r.date);
+    setPlan(r.date, chosen ? fromPool(chosen) : null);
   }));
+  const isOpen = opened.has(r.date);
   if (r.plan) {
-    const isOpen = opened.has(r.date);
     top.appendChild(button(isOpen ? '閉じる' : '編集', 'ghost-btn', () => {
       if (isOpen) opened.delete(r.date); else opened.add(r.date);
       app.refresh();
@@ -206,17 +209,21 @@ function poolRow(r) {
   }
   li.appendChild(top);
 
-  const info = app.make('div', 'row-info');
-  const parts = r.events.map(t => '予定あり：' + t);
-  if (r.plan && !opened.has(r.date)) parts.push(summary(r.plan) + (r.plan.note ? '\n' + r.plan.note : ''));
-  if (r.status === 'remove') parts.push('登録すると、この日の練習（' + (r.practice.place || '練習') + '）を削除します');
-  info.appendChild(app.make('span', 'row-text', parts.join('\n')));
-  const status = app.make('span', 'status is-' + r.status, STATUS[r.status]);
-  status.dataset.status = r.date;
-  info.appendChild(status);
-  if (parts.length || r.status !== 'none') li.appendChild(info);
-  if (r.plan && opened.has(r.date)) li.appendChild(poolDetail(r));
+  if (r.events.length) li.appendChild(app.make('p', 'row-note', r.events.join('・')));
+  const diffs = pool && !isOpen ? differences(r.plan, pool) : [];
+  if (diffs.length) li.appendChild(app.make('p', 'row-note differs', diffs.join('\n')));
+  if (r.status === 'remove') {
+    li.appendChild(app.make('p', 'row-note is-remove', '登録すると、この日の練習（' + (r.practice.place || '練習') + '）を削除します'));
+  }
+  if (r.plan && isOpen) li.appendChild(poolDetail(r));
   return li;
+}
+
+/** コース・集合・備考のうち、マスタと違うものだけを返す */
+function differences(plan, pool) {
+  return [['lanes', 'コース'], ['meeting', '集合'], ['note', '備考']]
+    .filter(([f]) => (plan[f] || '') !== (pool[f] || ''))
+    .map(([f, label]) => label + '：' + (plan[f] || 'なし'));
 }
 
 /** その日だけ時間などを変えるための入力欄 */
@@ -275,7 +282,7 @@ function renderBlogs(box) {
   });
   box.appendChild(app.make('h2', '', app.state.month + '月のブログ担当'));
   if (!rows.length) {
-    box.appendChild(app.make('p', 'detail-empty', 'この月の練習がまだ登録されていません。先に「プール登録」で練習を登録してください。'));
+    box.appendChild(app.make('p', 'detail-empty', 'この月の練習がまだ登録されていません。先に「一括登録」で練習を登録してください。'));
     return;
   }
 
@@ -323,7 +330,7 @@ function weekdayLabel(pool) {
 
 function renderMasters(box) {
   box.appendChild(app.make('h2', '', 'プール'));
-  box.appendChild(app.make('p', 'hint', 'ここに登録した内容が、プール登録で最初から入ります。変更しても、登録済みの予定は変わりません。'));
+  box.appendChild(app.make('p', 'hint', 'ここに登録した内容が、一括登録で最初から入ります。変更しても、登録済みの予定は変わりません。'));
   const pools = app.make('ul', 'rows');
   masters.pools.forEach(p => {
     const li = app.make('li', 'row');

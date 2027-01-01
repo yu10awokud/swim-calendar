@@ -445,7 +445,7 @@ async function refreshEditor() {
 
 let poolOpened = false;
 
-/** 編集者用の中の画面を切り替える。プール登録は翌月分を入れることが多いので、最初に開いたときは翌月にする。 */
+/** 編集者用の中の画面を切り替える。一括登録は翌月分を入れることが多いので、最初に開いたときは翌月にする。 */
 function setSub(sub) {
   state.sub = sub;
   const now = new Date();
