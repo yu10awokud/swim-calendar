@@ -10,7 +10,7 @@ let app = null;                          // app.js から受け取る関数な�
 let masters = { pools: [], members: [], weekdays: {}, blogDays: [] };
 // weekdays：曜日 → プールのidを優先順に並べたもの　blogDays：ブログ担当を前もって決める曜日
 const poolDrafts = {};                   // 日付 → 登録前の内容（null は「練習なし」）
-const blogDrafts = {};                   // 予定のid → 登録前の担当者（個別登録）
+const blogDrafts = {};                   // 予定のid → 登録前の担当者（個別修正）
 let bulk = { key: '', values: {} };      // 予定のid → 登録前の担当者（一括登録）
 let page = 'day';                        // ブログの中の画面：'day' / 'bulk' / 'records'
 let showPast = false;
@@ -319,7 +319,7 @@ async function savePools(rows) {
 // ===== ブログ担当 =====
 
 function renderBlogs(box) {
-  box.appendChild(app.subTabs([['day', '個別登録'], ['bulk', '一括登録'], ['records', '担当実績']], page, v => {
+  box.appendChild(app.subTabs([['day', '個別修正'], ['bulk', '一括登録'], ['records', '担当実績']], page, v => {
     page = v;
     if (v === 'bulk') app.toNextMonth('blog');
     app.showView();
@@ -346,21 +346,31 @@ function sortedMembers() {
     (a.status === 'retired') - (b.status === 'retired') || (b.grade || 0) - (a.grade || 0));
 }
 
-/** 現役の部員を回生ごとに分けた選択肢。引退した人などがすでに担当なら、その人も選べるようにしておく。 */
-function memberOptions(value, none) {
-  const active = sortedMembers().filter(m => m.status !== 'retired');
+/**
+ * 担当者の選択肢を、選ぶことの多い順に並べる。
+ * 前もって決める曜日：現役プレ（回生ごと）→ 現役マネ → 引退
+ * 当日に決める曜日　：引退 → 現役マネ → 現役プレ（回生ごと）
+ */
+function memberOptions(value, none, { onTheDay = false, withRetired = true } = {}) {
+  const option = m => [m.name, m.name];
+  const all = sortedMembers().filter(m => withRetired || m.status !== 'retired');
+  const active = all.filter(m => m.status !== 'retired');
+  const players = active.filter(m => m.role !== 'manager');
+  const playerGroups = [...new Set(players.map(m => m.grade || 0))].map(g => ({
+    group: g ? g + '回生' : '回生の登録なし',
+    options: players.filter(m => (m.grade || 0) === g).map(option)
+  }));
+  const managers = { group: 'マネ', options: active.filter(m => m.role === 'manager').map(option) };
+  const retired = { group: '引退', options: all.filter(m => m.status === 'retired').map(option) };
+  const groups = onTheDay ? [retired, managers, ...playerGroups] : [...playerGroups, managers, retired];
+
   const options = [['', none]];
-  if (value && !active.some(m => m.name === value)) options.push([value, value]);
-  [...new Set(active.map(m => m.grade || 0))].forEach(g => {
-    options.push({
-      group: g ? g + '回生' : '回生の登録なし',
-      options: active.filter(m => (m.grade || 0) === g).map(m => [m.name, m.name])
-    });
-  });
-  return options;
+  // 名簿にない名前がすでに担当なら、その名前も選べるようにしておく
+  if (value && !all.some(m => m.name === value)) options.push([value, value]);
+  return options.concat(groups.filter(g => g.options.length));
 }
 
-function blogRow(r, sub, value, none, onChange) {
+function blogRow(r, sub, value, options, onChange) {
   const li = app.make('li', 'row');
   const top = app.make('div', 'row-top');
   const left = app.make('div', 'row-date');
@@ -370,7 +380,7 @@ function blogRow(r, sub, value, none, onChange) {
   left.appendChild(date);
   if (sub) left.appendChild(app.make('span', 'row-time', sub));
   top.appendChild(left);
-  top.appendChild(select(memberOptions(value, none), value, app.dateLabel(r.date) + 'のブログ担当', onChange));
+  top.appendChild(select(options, value, app.dateLabel(r.date) + 'のブログ担当', onChange));
   li.appendChild(top);
   return li;
 }
@@ -383,7 +393,7 @@ async function saveBlogRows(changed, valueOf) {
   return done;
 }
 
-/** 個別登録：1日ずつ担当を決める。急な変更や、当日に決める曜日の記録にも使う。 */
+/** 個別修正：1日ずつ担当を決める。急な変更や、当日に決める曜日の記録にも使う。 */
 function renderBlogDays(box) {
   const today = ymd(new Date());
   const rows = blogRows();
@@ -401,8 +411,9 @@ function renderBlogDays(box) {
   }
   const list = app.make('ul', 'rows');
   rows.filter(r => !canHide || showPast || r.date >= today).forEach(r => {
-    const none = masters.blogDays.includes(r.dow) ? '未定' : '当日に決定';
-    list.appendChild(blogRow(r, r.place, valueOf(r), none, v => {
+    const onTheDay = !masters.blogDays.includes(r.dow);
+    const options = memberOptions(valueOf(r), onTheDay ? '当日に決定' : '未定', { onTheDay });
+    list.appendChild(blogRow(r, r.place, valueOf(r), options, v => {
       blogDrafts[r.id] = v;
       app.refresh();
     }));
@@ -463,7 +474,7 @@ function renderBlogBulk(box) {
   rows.forEach(r => {
     const value = values[r.id];
     const nth = plan.filter(e => e.name === value && e.date <= r.date && countingYear(e.date) === countingYear(r.date)).length;
-    list.appendChild(blogRow(r, value ? YEAR_START + '月から' + nth + '回目' : '', value, '未定', v => {
+    list.appendChild(blogRow(r, value ? YEAR_START + '月から' + nth + '回目' : '', value, memberOptions(value, '未定', { withRetired: false }), v => {
       const other = value && v && rows.find(x => x !== r && values[x.id] === v);
       if (other) {
         values[other.id] = value;

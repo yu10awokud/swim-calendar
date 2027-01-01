@@ -14,7 +14,8 @@ export function clearRecords() { cache.clear(); }
 
 /**
  * from年からto年までの区切りの担当の記録を返す。まだ読み込んでいなければ読み込みを始め、終わったら onReady を呼ぶ。
- * 返り値は { data: { names, entries: [{ id, date, name }] } }、{ error: true }、{}（読み込み中）のどれか。
+ * 返り値は { data: { names, former, entries: [{ id, date, name }] } }、{ error: true }、{}（読み込み中）のどれか。
+ * names は現役、former は引退した部員の名前（どちらも名簿の順）。
  */
 export function getRecords(store, from, to, onReady) {
   const key = from + '-' + to;
@@ -59,10 +60,10 @@ export function renderRecords(box, { store, make, refresh }) {
 
   const item = getRecords(store, shownYear, shownYear, refresh);
   if (showWaiting(box, make, item, refresh)) return;
-  const { names, entries } = item.data;
+  const { names, former, entries } = item.data;
 
-  // 今の部員を先に並べ、引退した人などは、その1年に担当があるときだけ下に加える
-  const counts = new Map(names.map(n => [n, Array(12).fill(0)]));
+  // 現役 → 引退の順に、担当が0回の人も並べる。名簿にない名前は、担当があるときだけ一番下に加える
+  const counts = new Map(names.concat(former).map(n => [n, Array(12).fill(0)]));
   entries.forEach(e => {
     if (!counts.has(e.name)) counts.set(e.name, Array(12).fill(0));
     counts.get(e.name)[(Number(e.date.slice(5, 7)) - YEAR_START + 12) % 12]++;
