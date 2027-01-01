@@ -1,5 +1,5 @@
 // ブログ担当の実績：読み込み・集計・表の表示・自動割り当て（閲覧者用と編集者用の両方で使う）
-import { pad, parseYmd, ymd } from './dates.js';
+import { addDays, pad, parseYmd, ymd } from './dates.js';
 import { BLOG_FROM, YEAR_START } from './config.js';
 
 /** その日が入る1年の区切りを、始まりの年で返す（9月始まりなら、2027年1月は 2026） */
@@ -12,6 +12,18 @@ const cache = new Map(); // 読み込んだ範囲 → { data, error }
 
 export function clearRecords() { cache.clear(); }
 
+function fetchRecords(store, from, to) {
+  const start = from + '-' + pad(YEAR_START) + '-01';
+  return store.loadBlogRecords(start < BLOG_FROM ? BLOG_FROM : start, ymd(new Date(to + 1, YEAR_START - 1, 0)));
+}
+
+/** 表示中の内容を残したまま、読み込み済みの記録を最新にする */
+export function refreshRecords(store) {
+  return Promise.all([...cache].filter(([, item]) => item.data).map(async ([key, item]) => {
+    item.data = await fetchRecords(store, ...key.split('-').map(Number));
+  }));
+}
+
 /**
  * from年からto年までの区切りの担当の記録を返す。まだ読み込んでいなければ読み込みを始め、終わったら onReady を呼ぶ。
  * BLOG_FROM より前の担当は、数に入れない。
@@ -23,8 +35,7 @@ export function getRecords(store, from, to, onReady) {
   if (!cache.has(key)) {
     const item = {};
     cache.set(key, item);
-    const start = from + '-' + pad(YEAR_START) + '-01';
-    store.loadBlogRecords(start < BLOG_FROM ? BLOG_FROM : start, ymd(new Date(to + 1, YEAR_START - 1, 0)))
+    fetchRecords(store, from, to)
       .then(data => { item.data = data; }, err => { console.error(err); item.error = true; })
       .then(onReady);
   }
@@ -62,13 +73,14 @@ export function arrowHeading(make, text, labels, onStep) {
 
 /**
  * その日の担当のブログの状態。posts は記事がある日の Set。
- * 'done'（提出済み）/ 'missing'（練習が終わったのに未提出）/ 'later'（練習がまだ）/ ''（判定しない・できない）
+ * 'done'（提出済み）/ 'missing'（未提出）/ 'later'（まだ提出の期限前）/ ''（判定しない・できない）
+ * 期限は練習の翌日いっぱい。1/7 の担当は、1/8 の 23:59 までに記事がなければ、1/9 から未提出になる。
  */
 export function postState(date, posts) {
   const today = ymd(new Date());
   if (!posts || date < BLOG_FROM) return '';
   if (posts.has(date) && date <= today) return 'done';
-  return date < today ? 'missing' : 'later';
+  return ymd(addDays(parseYmd(date), 1)) < today ? 'missing' : 'later';
 }
 
 /**
@@ -174,7 +186,7 @@ function recordControls(make, data, onChange) {
 }
 
 // 1つのマスに並べる順。黒・赤・灰色の数字で表示する
-const STATES = [['done', '提出済み'], ['missing', '未提出'], ['later', 'これから']];
+const STATES = [['done', '提出済み'], ['missing', '未提出'], ['later', '期限前']];
 
 function recordTable(make, rows, current) {
   const table = make('table', 'records');

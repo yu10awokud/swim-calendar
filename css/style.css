@@ -243,8 +243,9 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .missing.is-alert:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
 .is-alert .missing-label { color: #b3261e; }
 .missing-names { grid-column: 2; font-size: 15px; }
+.missing-names span { display: inline-block; }
 .missing-modal { max-width: 340px; margin-top: 14vh; }
-.missing-list { list-style: none; margin: 10px 0 16px; padding: 0; border-top: 1px solid var(--line); }
+.missing-list { list-style: none; margin: 10px 0 16px; padding: 0; border-top: 1px solid var(--line); max-height: 56vh; overflow-y: auto; }
 .missing-list li { display: flex; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.5; }
 .missing-list b { flex: 0 0 4.2em; }
 .missing-list span { white-space: pre-line; }

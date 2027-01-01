@@ -3,7 +3,7 @@ import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL, BLOG_WRITE_URL } from './config.js';
 import { initEditor, loadMasters, mastersLoaded, renderEditor, fillPoolSelect, blogPage, isOff } from './editor.js';
-import { arrowHeading, clearRecords, countingYear, getRecords, postState, renderRecords, resetRecordView } from './records.js';
+import { arrowHeading, clearRecords, countingYear, getRecords, postState, refreshRecords, renderRecords, resetRecordView } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
 
@@ -371,7 +371,10 @@ function renderBlog(cells) {
     link.rel = 'noopener';
     box.appendChild(link);
   }
-  if (state.view === 'blog') box.appendChild(buildMissing());
+  if (state.view === 'blog') {
+    box.appendChild(buildMissing());
+    fitNames(box.querySelector('.missing-names'));
+  }
   box.appendChild(arrowHeading(make, state.month + '月の担当一覧', ['前の月', '次の月'], changeMonth));
 
   const today = ymd(new Date());
@@ -429,9 +432,24 @@ function buildMissing() {
     return box;
   }
   box.type = 'button';
-  box.appendChild(make('span', 'missing-names', [...people.keys()].join('・')));
+  const names = make('span', 'missing-names');
+  [...people.keys()].forEach((name, i) => names.appendChild(make('span', '', name + (i < people.size - 1 ? '・' : ''))));
+  box.appendChild(names);
   box.addEventListener('click', () => showMissing(people));
   return box;
+}
+
+/** 名前を2行までに収める。入りきらない人は「ほか○人」にまとめる（枠を押すと全員が出る） */
+function fitNames(el) {
+  if (!el) return;
+  const limit = parseFloat(getComputedStyle(el).lineHeight) * 2 + 1;
+  if (el.offsetHeight <= limit) return;
+  const more = make('span');
+  el.appendChild(more);
+  for (let hidden = 1; el.offsetHeight > limit && el.children.length > 2; hidden++) {
+    more.previousSibling.remove();
+    more.textContent = 'ほか' + hidden + '人';
+  }
 }
 
 /** 未提出の担当を、全員分まとめてポップアップで表示する */
@@ -451,15 +469,15 @@ function closeMissing() { document.getElementById('missingOverlay').classList.re
 
 let postsLoading = false;
 
-/** ブログに記事がある日を読み込む。タイトルの日付だけで判断し、書いた人や内容は見ない。 */
-async function loadPosts() {
+/** ブログに記事がある日を読み込む。タイトルの日付だけで判断し、書いた人や内容は見ない。quiet なら、失敗しても今の表示を残す。 */
+async function loadPosts(quiet) {
   if (postsLoading) return;
   postsLoading = true;
   try {
     state.posts = new Set(await store.loadPostDates());
   } catch (err) {
     console.error(err);
-    state.posts = false;
+    if (!quiet) state.posts = false;
   }
   postsLoading = false;
   showView();
@@ -1132,10 +1150,12 @@ function bindEvents() {
     if (document.visibilityState === 'visible' && !isBusy()) reloadAll();
   });
   // 開いたままのときも、5分ごとに最新にする（選んでいる途中の画面は除く）
-  setInterval(() => {
-    if (document.visibilityState === 'visible' && !isBusy() && state.view !== 'edit' && state.blogTab === 'list') {
-      load(state.year, state.month, true);
-    }
+  const canRefresh = () => document.visibilityState === 'visible' && !isBusy() &&
+    state.view !== 'edit' && state.blogTab === 'list';
+  setInterval(async () => {
+    if (!canRefresh()) return;
+    await Promise.allSettled([loadPosts(true), refreshRecords(store)]);
+    if (canRefresh()) load(state.year, state.month, true);
   }, 5 * 60 * 1000);
 
   document.getElementById('passForm').addEventListener('submit', submitPassphrase);
