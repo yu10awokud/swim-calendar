@@ -553,6 +553,7 @@ function showView() {
   const [name, page] = location.hash.slice(1).split('/');
   const view = ['home', 'blog', 'edit'].includes(name) ? name : 'home';
   const blogTab = view === 'blog' && page === 'records' ? 'records' : 'list';
+  if (view !== state.view) foldEdit(view === 'edit');
   if (view !== state.view || blogTab !== state.blogTab) {
     window.scrollTo(0, 0);
     resetRecordView();
@@ -582,6 +583,12 @@ function showView() {
   }
   if (view !== 'edit' && passDone) closePassphrase(false); // 「戻る」で編集画面から離れた
   if (view === 'edit' && editorKnown && !state.isEditor && !passDone) openEditor();
+}
+
+/** パソコンのメニューの、編集者用の項目を開閉する。ふだんは閉じ、編集者用の画面に入ると開く */
+function foldEdit(open) {
+  document.body.classList.toggle('edit-open', open);
+  document.getElementById('editFold').setAttribute('aria-expanded', open);
 }
 
 /** スマホの更新履歴は、編集者用のタブではなく、ブログの中から開く */
@@ -1259,6 +1266,7 @@ function bindEvents() {
   document.getElementById('menuBtn').addEventListener('click', function () {
     this.setAttribute('aria-expanded', document.body.classList.toggle('menu-open'));
   });
+  document.getElementById('editFold').addEventListener('click', () => foldEdit(!document.body.classList.contains('edit-open')));
   document.getElementById('topBrandBtn').addEventListener('click', function () {
     location.hash = 'home';
     goToday();

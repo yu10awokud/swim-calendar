@@ -225,7 +225,7 @@ a.primary-btn { text-decoration: none; display: inline-block; }
 .detail-rows dd { margin: 0; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* 画面の切り替え */
-.topbar, .menu-sub { display: none; }
+.topbar, .menu-sub, .fold { display: none; }
 body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
@@ -509,6 +509,16 @@ span.row-date { font-weight: 700; }
   .tabs [data-tab="edit"] { order: 4; }
   .menu-sub[data-of="edit"] { order: 5; }
   .menu-sub { display: block; }
+  /* 編集者用の項目は、ふだんは閉じておく。右端の印で開閉する */
+  body:not(.edit-open) .menu-sub[data-of="edit"] { display: none; }
+  .fold {
+    order: 4; display: block; flex: none; align-self: flex-end; width: 40px; height: 36px; margin: -42px 4px 4px 0; padding: 0;
+    border: none; border-radius: 9px; background: none; color: var(--muted); cursor: pointer;
+  }
+  .fold svg { display: block; width: 18px; height: 18px; margin: auto; stroke-width: 2.2; }
+  .edit-open .fold svg { transform: rotate(180deg); }
+  .fold:hover { background: #dfeafd; }
+  .fold:focus-visible { outline: 2px solid var(--accent); }
   .tabs .menu-sub > * {
     display: flex; flex-direction: row; align-items: center; justify-content: space-between; width: 100%; padding: 9px 12px 9px 47px; border: none; border-radius: 9px; background: none;
     color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;

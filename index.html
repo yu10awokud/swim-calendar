@@ -11,20 +11,20 @@
   <meta property="og:title" content="京府医水泳部活動予定">
   <meta property="og:description" content="ブログ・練習場所の割り当てをリアルタイムで確認">
   <!-- css か js を変更したら、このファイルの ?v= の数字をすべて1つ増やす。古い部品と新しい部品が混ざるのを防ぐ -->
-  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/style.css?v=18">
   <script type="importmap">
   {
     "imports": {
-      "./js/config.js": "./js/config.js?v=17",
-      "./js/dates.js": "./js/dates.js?v=17",
-      "./js/editor.js": "./js/editor.js?v=17",
-      "./js/history.js": "./js/history.js?v=17",
-      "./js/holidays.js": "./js/holidays.js?v=17",
-      "./js/notices.js": "./js/notices.js?v=17",
-      "./js/posts.js": "./js/posts.js?v=17",
-      "./js/records.js": "./js/records.js?v=17",
-      "./js/store.js": "./js/store.js?v=17",
-      "./js/vendor/firebase.js": "./js/vendor/firebase.js?v=17"
+      "./js/config.js": "./js/config.js?v=18",
+      "./js/dates.js": "./js/dates.js?v=18",
+      "./js/editor.js": "./js/editor.js?v=18",
+      "./js/history.js": "./js/history.js?v=18",
+      "./js/holidays.js": "./js/holidays.js?v=18",
+      "./js/notices.js": "./js/notices.js?v=18",
+      "./js/posts.js": "./js/posts.js?v=18",
+      "./js/records.js": "./js/records.js?v=18",
+      "./js/store.js": "./js/store.js?v=18",
+      "./js/vendor/firebase.js": "./js/vendor/firebase.js?v=18"
     }
   }
   </script>
@@ -39,11 +39,12 @@
     <a href="#blog" data-tab="blog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7C10 5.4 7 4.9 3.5 5.2v12.6c3.5-.3 6.5.2 8.5 1.8M12 7c2-1.6 5-2.1 8.5-1.8v12.6c-3.5-.3-6.5.2-8.5 1.8z"/><path class="leaf" d="M12 7c2-1.6 5-2.1 8.5-1.8v12.6c-3.5-.3-6.5.2-8.5 1.8z"/></svg><span>ブログ</span></a>
     <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="roof" d="M4 11.5 12 4.5l8 7"/><path class="walls" d="M6.5 10v9.5h11V10"/></svg><span>ホーム</span></a>
     <a href="#edit" data-tab="edit"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="pencil"><path d="m4.5 19.5 1-4.5L16 4.5l3.5 3.5L9 18.5z"/><path d="m13.5 7 3.5 3.5"/></g><path class="ink" d="M4.5 21.5h8"/></svg><span>編集者用</span></a>
+    <button type="button" id="editFold" class="fold" aria-label="編集者用の項目" aria-expanded="false" aria-controls="editMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>
     <div class="menu-sub" data-of="blog">
       <a href="#blog" data-page="list">担当一覧</a>
       <a href="#blog/records" data-page="records">担当実績</a>
     </div>
-    <div class="menu-sub" data-of="edit">
+    <div class="menu-sub" data-of="edit" id="editMenu">
       <button type="button" data-menu="calendar">個別登録<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" data-menu="pool">一括登録<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" data-menu="blog">ブログ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
@@ -316,6 +317,6 @@
 
   <div id="loading" class="loading">処理中...</div>
 
-  <script type="module" src="js/app.js?v=17"></script>
+  <script type="module" src="js/app.js?v=18"></script>
 </body>
 </html>
