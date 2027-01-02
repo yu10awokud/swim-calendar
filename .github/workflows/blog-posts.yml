@@ -7,6 +7,7 @@ on:
     - cron: '7,37 * * * *'
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/blog-posts.yml'
       - 'tools/update-posts.mjs'

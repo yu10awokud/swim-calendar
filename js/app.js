@@ -32,6 +32,10 @@ const state = {
   editRev: null          // 編集を始めた時点の予定の版
 };
 
+// 画面の形。css の @media と同じ幅で切り替える
+const PHONE = matchMedia('(max-width: 560px)');
+const PC = matchMedia('(min-width: 960px)');
+
 let notifyTimer = null;
 
 function showLoading(on) {
@@ -561,7 +565,9 @@ function showView() {
   // 月に関係しない画面では、月の表示と切り替えボタンを隠す
   document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
     : canEdit() && (['master', 'notice', 'history'].includes(state.sub) || (state.sub === 'blog' && blogPage() === 'records')));
-  document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
+  const tab = historyInBlog() ? 'blog' : state.sub;
+  document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === tab));
+  renderCrumbs();
   document.querySelectorAll('.menu-sub > *').forEach(b => b.classList.toggle('active',
     b.dataset.page ? view === 'blog' && b.dataset.page === blogTab : canEdit() && b.dataset.menu === state.sub));
   document.querySelectorAll('.tabs [data-tab]').forEach(a => {
@@ -576,6 +582,48 @@ function showView() {
   }
   if (view !== 'edit' && passDone) closePassphrase(false); // 「戻る」で編集画面から離れた
   if (view === 'edit' && editorKnown && !state.isEditor && !passDone) openEditor();
+}
+
+/** スマホの更新履歴は、編集者用のタブではなく、ブログの中から開く */
+function historyInBlog() { return PHONE.matches && state.sub === 'history'; }
+
+/** ホームから今の画面までの道のり。[表示, 画面, 編集者用の中の画面] の配列。その端末で実際にたどる順に合わせる */
+function trail() {
+  const blog = ['ブログ', 'blog'];
+  if (state.view === 'blog') {
+    if (state.blogTab === 'records') return [blog, ['担当実績', 'blog/records']];
+    return PC.matches ? [blog, ['担当一覧', 'blog']] : [blog]; // 担当一覧は、パソコンのメニューだけにある項目
+  }
+  if (!canEdit()) return [];
+  const name = document.querySelector('#editorTabs [data-sub="' + state.sub + '"]').textContent;
+  return [['編集者用', 'edit', 'calendar'], ...(historyInBlog() ? [['ブログ', 'edit', 'blog']] : []), [name, 'edit', state.sub]];
+}
+
+/** パンくずリスト。今の画面と、押しても同じ画面になるものは、リンクにしない */
+function renderCrumbs() {
+  const box = document.getElementById('crumbs');
+  box.innerHTML = '';
+  const steps = trail();
+  if (!steps.length) return;
+  const here = steps[steps.length - 1];
+  const list = make('ol');
+  [['ホーム', 'home'], ...steps].forEach(step => {
+    const [text, hash, sub] = step;
+    const same = hash === here[1] && sub === here[2];
+    const el = make(same ? 'span' : 'a', '', text);
+    if (step === here) el.setAttribute('aria-current', 'page');
+    if (!same) {
+      el.href = '#' + hash;
+      el.addEventListener('click', e => {
+        if (!sub && hash !== 'blog') return;
+        e.preventDefault();
+        if (sub) setSub(sub);
+        else location.replace('#blog'); // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）
+      });
+    }
+    list.appendChild(make('li')).appendChild(el);
+  });
+  box.appendChild(list);
 }
 
 /** 編集者用の中の画面を表示する */
@@ -1222,9 +1270,9 @@ function bindEvents() {
   }));
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
   document.getElementById('masterBtn').addEventListener('click', () => setSub('master'));
+  document.getElementById('historyBtn').addEventListener('click', () => setSub('history'));
+  [PHONE, PC].forEach(size => size.addEventListener('change', showView));
   document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
-  // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）
-  document.getElementById('backBtn').addEventListener('click', () => location.replace('#blog'));
   window.addEventListener('hashchange', showView);
 
   // 別の画面から戻ってきたときは、自動で最新にする（編集中は除く）

@@ -2,7 +2,7 @@
 import * as fb from './vendor/firebase.js';
 import { FIREBASE_CONFIG, EDITOR_EMAIL, POSTS_URL, LATEST_POSTS_URL } from './config.js';
 import { viewMonths } from './dates.js';
-import { titleDates } from './posts.js';
+import { judgedAt, titleDates } from './posts.js';
 
 const DEFAULT_COLOR = '#4f86ff';
 const TIMEOUT_MS = 15000;
@@ -98,7 +98,10 @@ async function latestPosts() {
     const res = await fetch(LATEST_POSTS_URL, { signal: AbortSignal.timeout(LATEST_TIMEOUT_MS) });
     const { items } = await res.json();
     return Object.fromEntries(items.filter(p => p.id && p.posted)
-      .map(p => [p.id, { dates: titleDates(p.title, p.posted), at: p.posted }]));
+      .map(p => {
+        const dates = titleDates(p.title, p.posted);
+        return [p.id, { dates, times: dates.map(d => judgedAt(p.log, p.posted, d)) }];
+      }));
   } catch (err) {
     console.warn('最新の記事を確認できませんでした', err);
     return {};
@@ -107,22 +110,20 @@ async function latestPosts() {
 
 /**
  * ブログに記事がある練習日と、手動の訂正。
- * posted は [練習日, 投稿日時] の配列。投稿日時は '2027-01-08T21:14' の形で、時刻がまだ分からない記事は日付だけ、
- * 何も分からなければ空。fixes は { 練習日: 訂正した提出日時（未提出にしたときは空） }。
+ * posted は [練習日, 提出日時] の配列。提出日時は、システムが記事を見つけた時刻（'2027-01-08T21:14'）。
+ * 記録を始める前の記事は空。fixes は { 練習日: 訂正した提出日時（未提出にしたときは空） }。
  */
 export async function loadPostDates() {
   const [saved, latest, open] = await Promise.all([
     savedPosts(), latestPosts(), withTimeout(fb.getDocs(fb.collection(readDb, 'public')))
   ]);
-  const times = saved.times || {};
+  const judged = saved.judged || {};
   const posted = new Map();
-  new Set([...Object.keys(saved.posts), ...Object.keys(latest)]).forEach(id => {
-    // 同じ記事が両方にあれば、最新のタイトルを使う
-    const dates = latest[id] ? latest[id].dates : saved.posts[id];
-    const at = times[id] || (latest[id] ? latest[id].at : '');
-    // 同じ練習日の記事がいくつかあれば、一番早い投稿を提出とみなす
-    dates.forEach(d => { if (!posted.get(d) || (at && at < posted.get(d))) posted.set(d, at); });
-  });
+  // 同じ練習日の時刻がいくつかあれば、一番早いものを使う
+  const put = (date, at) => posted.set(date, [posted.get(date), at].filter(Boolean).sort()[0] || '');
+  Object.entries(saved.posts).filter(([id]) => !latest[id]).forEach(([, dates]) => dates.forEach(d => put(d, judged[d])));
+  // 同じ記事が両方にあれば、最新のタイトルを使う
+  Object.values(latest).forEach(p => p.dates.forEach((d, i) => { put(d, p.times[i]); put(d, judged[d]); }));
   const doc = open.docs.find(d => d.id === 'submissions');
   return { posted: [...posted], fixes: doc ? doc.data().items : {}, rev: doc ? revOf(doc.data()) : null };
 }

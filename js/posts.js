@@ -32,3 +32,16 @@ function nearest(month, day, posted) {
   return [-1, 0, 1].map(n => make(base.getFullYear() + n, month, day)).filter(Boolean)
     .sort((a, b) => Math.abs(parseYmd(a) - base) - Math.abs(parseYmd(b) - base))[0] || '';
 }
+
+/**
+ * その練習日の記事だと、システムが最初に判定した時刻（'2027-01-08T21:14'）。分からなければ空。
+ * log は GAS が記録した [[タイトル, 見つけた時刻], ...]。タイトルの日付があとから直されたときは、直したのを見つけた時刻になる。
+ */
+export function judgedAt(log, posted, date) {
+  let at = '';
+  for (const [title, time] of (log || []).slice().reverse()) {
+    if (!titleDates(title, posted).includes(date)) break;
+    at = time;
+  }
+  return at;
+}

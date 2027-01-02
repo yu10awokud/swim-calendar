@@ -65,17 +65,14 @@ function rowOf(e, posts) {
   return tr;
 }
 
-/** '2027-01-08T21:14' → '1/8 21:14'。時刻がまだ分からない新しい記事は、日付だけにする */
+/** '2027-01-08T21:14' → '1/8 21:14'。時刻の記録を始める前の記事は、提出済みとだけ出す */
 function atText(at) {
   if (!at) return '提出済み';
-  const [, month, day, time] = at.match(/^\d+-(\d+)-(\d+)(?:T(.+))?$/);
-  return Number(month) + '/' + Number(day) + (time ? ' ' + time : '');
+  const [, month, day, time] = at.match(/^\d+-(\d+)-(\d+)T(.+)$/);
+  return Number(month) + '/' + Number(day) + ' ' + time;
 }
 
 // ===== 訂正の画面 =====
-
-/** 入力欄に入れられる形（日付と時刻の両方がある）のときだけ返す */
-function full(at) { return at && at.includes('T') ? at : ''; }
 
 function open(e) {
   editing = e;
@@ -84,7 +81,7 @@ function open(e) {
   addOptions($('fixName'), memberOptions(e.name, '').slice(1));
   $('fixName').value = e.name;
   $('fixState').value = app.state.posts.has(e.date) ? 'done' : 'missing';
-  $('fixAt').value = full(app.state.posts.get(e.date));
+  $('fixAt').value = app.state.posts.get(e.date) || '';
   $('fixError').textContent = '';
   showAt();
   $('fixOverlay').classList.add('show');
@@ -92,11 +89,11 @@ function open(e) {
 
 function close() { $('fixOverlay').classList.remove('show'); }
 
-/** 提出日時は、提出済みのときだけ出す。ブログから読み取れていれば、その日時を入れておく */
+/** 提出日時は、提出済みのときだけ出す。システムが見つけた時刻があれば、入れておく */
 function showAt() {
   const done = $('fixState').value === 'done';
   $('fixAtField').hidden = !done;
-  if (done && !$('fixAt').value) $('fixAt').value = full(app.state.autoPosts.get(editing.date));
+  if (done && !$('fixAt').value) $('fixAt').value = app.state.autoPosts.get(editing.date) || '';
 }
 
 async function save(event) {
@@ -105,8 +102,8 @@ async function save(event) {
   const { posts, autoPosts, fixes, fixRev } = app.state;
   const done = $('fixState').value === 'done';
   const at = done ? $('fixAt').value : '';
-  const changed = done !== posts.has(date) || (done && at !== full(posts.get(date)));
-  if (changed && done && !at) {
+  const changed = done !== posts.has(date) || (done && at !== posts.get(date));
+  if (changed && done && !at && autoPosts.get(date) !== '') {
     $('fixError').textContent = '提出日時を入力してください';
     return;
   }
