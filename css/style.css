@@ -428,7 +428,7 @@ span.row-date { font-weight: 700; }
   .menu-btn svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
   .menu-btn:hover { background: #dfeafd; }
   .menu-btn:focus-visible, .menu-sub > :focus-visible { outline: 2px solid var(--accent); }
-  /* どの画面も、メニューを除いた残りの幅の中央に置く。カレンダーの幅は、メニューを開いても閉じても同じ */
+  /* どの画面も、メニューの右から画面の右端まで広げる。閉じている間は、同じ大きさのまま中央に置く */
   body { --menu: 0px; --w: calc(100% - 224px); }
   .menu-open { --menu: 212px; }
   #app { width: var(--w); max-width: none; margin: 0 0 0 calc((100% + var(--menu) - var(--w)) / 2); transition: margin-left .25s ease; }
@@ -464,8 +464,6 @@ span.row-date { font-weight: 700; }
   }
   .can-edit .editor-tabs { max-width: 480px; margin-left: auto; margin-right: auto; }
   .save-bar { bottom: 12px; }
-  /* カレンダー以外は一覧なので、幅をせばめる */
-  [data-view="blog"] #app, .can-edit:not([data-sub="calendar"]) #app { --w: 704px; }
   .detail { scroll-margin-bottom: 16px; }
 }
 
