@@ -467,6 +467,7 @@ span.row-date { font-weight: 700; }
   .can-edit .editor-tabs { max-width: 480px; margin-left: auto; margin-right: auto; }
   .save-bar { bottom: 12px; }
   .detail { scroll-margin-bottom: 16px; }
+  .blog-list :is(th, td):nth-child(-n+2) { padding-right: 44px; }
 }
 
 /* 通信エラーの表示 */

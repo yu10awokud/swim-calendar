@@ -401,7 +401,8 @@ function renderBlog(cells) {
     box.appendChild(link);
   }
   if (state.view === 'blog') {
-    box.appendChild(buildMissing());
+    const missing = buildMissing();
+    if (missing) box.appendChild(missing);
     fitNames(box.querySelector('.missing-names'));
   }
   box.appendChild(arrowHeading(make, state.month + '月の担当一覧', ['前の月', '次の月'], changeMonth));
@@ -434,7 +435,7 @@ function renderBlog(cells) {
   else box.appendChild(make('p', 'detail-empty', 'この月のブログ担当は、まだ決まっていません。'));
 }
 
-/** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。押すと担当した日が分かる。 */
+/** 未提出の人の名前。表示中の月に関係なく、今の1年（幹部交代から）の全員を出す。押すと担当した日が分かる。いなければ何も出さない。 */
 function buildMissing() {
   if (state.posts === null) loadPosts();
   const year = countingYear(new Date());
@@ -449,7 +450,7 @@ function buildMissing() {
     records.data.entries.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach(e => {
       if (postState(e.date, state.posts) === 'missing') people.set(e.name, (people.get(e.name) || []).concat(e));
     });
-    if (!people.size) text = 'いません';
+    if (!people.size) return null;
   }
 
   const box = make(text ? 'div' : 'button', text ? 'missing' : 'missing is-alert');
