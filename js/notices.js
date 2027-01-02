@@ -4,12 +4,11 @@ import { saveBar } from './editor.js';
 
 const CACHE_KEY = 'swim-calendar2:notice-list';
 const TARGETS = ['全部員', '現役部員', '引退部員', '幹部'];
-const KINDS = ['プール', 'ブログ', 'その他'];
 const PLACES = ['ホームに表示', '非表示'];
-const COLUMNS = ['配信日', '対象者', '種別', '内容', '状態'];
+const COLUMNS = ['配信日', '対象者', '内容', '状態'];
 
 let app = null;          // app.js から受け取る関数など
-// { id, date, target, kind, text, home }。home が false のものは、ベルの一覧にだけ出す
+// { id, date, target, text, home }。home が false のものは、ベルの一覧にだけ出す
 let notices = readCache();
 let rev = null;          // 読み込んだ時点の版（まだ1件も保存していなければ null）
 let status = 'loading';  // 'loading' / 'ready' / 'failed'
@@ -100,7 +99,7 @@ function appendStatus(box) {
   if (status === 'failed') box.appendChild(button('再試行', 'ghost-btn', loadNotices));
 }
 
-/** 1件分の表示。対象者と種別は管理用なので、ここには出さない */
+/** 1件分の表示。対象者は管理用なので、ここには出さない */
 function itemOf(n, short) {
   const item = app.make('div', 'notice-item');
   item.appendChild(app.make('span', 'notice-date', dateText(n.date, short)));
@@ -173,7 +172,6 @@ function rowOf(n) {
   const cell = el => tr.appendChild(app.make('td')).appendChild(el);
   cell(dateOf(n));
   cell(selectOf(TARGETS, n.target, '対象者', v => change(n, { target: v })));
-  cell(selectOf(KINDS, n.kind, '種別', v => change(n, { kind: v })));
   const text = app.make('textarea', 'notice-input');
   text.rows = 1;
   text.maxLength = 1000;
@@ -227,7 +225,7 @@ function fitHeight(el) {
 
 function add() {
   const id = 'n' + Date.now().toString(36);
-  drafts.set(id, { id, date: ymd(new Date()), target: TARGETS[0], kind: KINDS[0], text: '', home: true });
+  drafts.set(id, { id, date: ymd(new Date()), target: TARGETS[0], text: '', home: true });
   renderNoticeAdmin();
   $('editorView').querySelector('[data-id="' + id + '"] .notice-input').focus();
 }
