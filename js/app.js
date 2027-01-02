@@ -1079,7 +1079,7 @@ async function runWrite(label, write) {
       } catch (err) {
         console.error(err);
         if (err.code === 'conflict') {
-          alert('他の人が先にこの予定を変更しました。最新の内容を表示しますので、もう一度操作してください。');
+          alert('他の人が先に変更しました。最新の内容を表示しますので、もう一度操作してください。');
           showModal(false);
           await reload();
           return;
@@ -1221,16 +1221,32 @@ function bindEvents() {
 
   // 別の画面から戻ってきたときは、自動で最新にする（編集中は除く）
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && !isBusy()) reloadAll();
+    if (document.visibilityState !== 'visible') return;
+    touchedAt = Date.now();
+    resting = false;
+    if (!isBusy()) reloadAll();
   });
-  // 開いたままのときも、5分ごとに最新にする（選んでいる途中の画面は除く）
+  // 開いたままのときも、5分ごとに最新にする（選んでいる途中の画面は除く）。
+  // Firebase の無料枠は読み込みの回数で決まるので、10分さわらなければ休み、次にさわったときに最新にする
+  let touchedAt = Date.now();
+  let resting = false;
   const canRefresh = () => document.visibilityState === 'visible' && !isBusy() &&
     state.view !== 'edit' && state.blogTab === 'list';
-  setInterval(async () => {
+  const refresh = async () => {
     if (!canRefresh()) return;
     await Promise.allSettled([loadPosts(true), refreshRecords(store), loadNotices()]);
     if (canRefresh()) load(state.year, state.month, true);
+  };
+  setInterval(() => {
+    resting = Date.now() - touchedAt >= 10 * 60 * 1000;
+    if (!resting) refresh();
   }, 5 * 60 * 1000);
+  ['click', 'keydown', 'scroll'].forEach(type => document.addEventListener(type, () => {
+    touchedAt = Date.now();
+    if (!resting) return;
+    resting = false;
+    refresh();
+  }, { capture: true, passive: true }));
 
   document.getElementById('passForm').addEventListener('submit', submitPassphrase);
   document.getElementById('passCancelBtn').addEventListener('click', () => closePassphrase(false));
