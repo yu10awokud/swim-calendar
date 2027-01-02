@@ -446,13 +446,14 @@ span.row-date { font-weight: 700; }
   .menu-sub[data-of="blog"] { order: 3; }
   .tabs [data-tab="edit"] { order: 4; }
   .menu-sub[data-of="edit"] { order: 5; }
-  /* 編集者用の中身は、この端末でパスワードを入力したあとだけ出す */
-  .menu-sub[data-of="blog"], .is-editor .menu-sub[data-of="edit"] { display: block; }
+  .menu-sub { display: block; }
   .tabs .menu-sub > * {
-    display: block; width: 100%; padding: 9px 12px 9px 47px; border: none; border-radius: 9px; background: none;
+    display: flex; flex-direction: row; align-items: center; justify-content: space-between; width: 100%; padding: 9px 12px 9px 47px; border: none; border-radius: 9px; background: none;
     color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
   }
   .tabs .menu-sub > .active { color: var(--accent); font-weight: 700; }
+  /* 編集者用の印の南京錠 */
+  .tabs .menu-sub svg { flex: none; width: 17px; height: 17px; stroke-width: 2; color: var(--muted); }
   /* メニューと同じ内容のボタンは、メニューを開いている間は出さない */
   .menu-open #editorTabs, .menu-open #recordsBtn, .menu-open #backBtn { display: none; }
   /* 右上のボタンは上の帯に置く */

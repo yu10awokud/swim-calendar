@@ -545,9 +545,8 @@ function showView() {
   document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
     : canEdit() && (state.sub === 'master' || (state.sub === 'blog' && blogPage() === 'records')));
   document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
-  document.body.classList.toggle('is-editor', state.isEditor);
   document.querySelectorAll('.menu-sub > *').forEach(b => b.classList.toggle('active',
-    b.dataset.page ? view === 'blog' && b.dataset.page === blogTab : view === 'edit' && b.dataset.menu === state.sub));
+    b.dataset.page ? view === 'blog' && b.dataset.page === blogTab : canEdit() && b.dataset.menu === state.sub));
   document.querySelectorAll('.tabs [data-tab]').forEach(a => {
     if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -562,12 +561,16 @@ function showView() {
   if (view === 'edit' && editorKnown && !state.isEditor && !passDone) openEditor();
 }
 
+let wantedSub = ''; // メニューで押された編集画面。パスワードを入力したあとに開く
+
 /** パスワードを入力済みかどうかを調べて、画面に反映する */
 async function refreshEditor() {
   state.isEditor = await store.isEditor();
   if (state.isEditor) await refreshMasters();
   editorKnown = true;
-  showView();
+  if (state.isEditor && wantedSub) setSub(wantedSub);
+  else showView();
+  wantedSub = '';
 }
 
 /** プール・曜日・部員の登録内容を読み込む */
@@ -623,6 +626,7 @@ function notify(text) {
 async function openEditor() {
   if (await askPassphrase()) await refreshEditor();
   else if (state.view === 'edit') location.hash = 'home';
+  wantedSub = '';
 }
 
 async function lockEditor() {
@@ -1188,8 +1192,9 @@ function bindEvents() {
     goToday();
   });
   document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', function () {
+    if (!state.isEditor) wantedSub = b.dataset.menu;
     location.hash = 'edit';
-    setSub(b.dataset.menu);
+    if (state.isEditor) setSub(b.dataset.menu);
   }));
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
   document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
