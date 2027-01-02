@@ -110,6 +110,31 @@ export async function loadPostDates() {
   return Object.values({ ...saved, ...latest }).flat();
 }
 
+// ===== お知らせ =====
+
+/** お知らせの一覧。「非表示」のものは、編集者だけが読み込める。 */
+export async function loadNotices() {
+  const editor = await isEditor();
+  const snap = await withTimeout(fb.getDocs(editor ? fb.collection(editDb, 'notices')
+    : fb.query(fb.collection(readDb, 'notices'), fb.where('open', '==', true))));
+  return snap.docs.map(d => { const { updatedAt, open, ...n } = d.data(); return { ...n, id: d.id }; });
+}
+
+/** id があれば変更、なければ追加する。show は 'home'（ホームに表示）/ 'list'（一覧のみ）/ 'hidden'（非表示） */
+export async function saveNotice({ id, date, title, body, show, order }) {
+  const col = fb.collection(editDb, 'notices');
+  const batch = fb.writeBatch(editDb);
+  batch.set(id ? fb.doc(col, id) : fb.doc(col),
+    { date, title, body, show, order, open: show !== 'hidden', updatedAt: fb.serverTimestamp() });
+  await withTimeout(batch.commit());
+}
+
+export async function deleteNotice(id) {
+  const batch = fb.writeBatch(editDb);
+  batch.delete(fb.doc(editDb, 'notices', id));
+  await withTimeout(batch.commit());
+}
+
 // ===== 予定の書き込み =====
 
 function buildSchedule(rec) {

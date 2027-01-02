@@ -11,18 +11,19 @@
   <meta property="og:title" content="京府医水泳部活動予定">
   <meta property="og:description" content="ブログ・練習場所の割り当てをリアルタイムで確認">
   <!-- css か js を変更したら、このファイルの ?v= の数字をすべて1つ増やす。古い部品と新しい部品が混ざるのを防ぐ -->
-  <link rel="stylesheet" href="css/style.css?v=15">
+  <link rel="stylesheet" href="css/style.css?v=16">
   <script type="importmap">
   {
     "imports": {
-      "./js/config.js": "./js/config.js?v=15",
-      "./js/dates.js": "./js/dates.js?v=15",
-      "./js/editor.js": "./js/editor.js?v=15",
-      "./js/holidays.js": "./js/holidays.js?v=15",
-      "./js/posts.js": "./js/posts.js?v=15",
-      "./js/records.js": "./js/records.js?v=15",
-      "./js/store.js": "./js/store.js?v=15",
-      "./js/vendor/firebase.js": "./js/vendor/firebase.js?v=15"
+      "./js/config.js": "./js/config.js?v=16",
+      "./js/dates.js": "./js/dates.js?v=16",
+      "./js/editor.js": "./js/editor.js?v=16",
+      "./js/holidays.js": "./js/holidays.js?v=16",
+      "./js/notices.js": "./js/notices.js?v=16",
+      "./js/posts.js": "./js/posts.js?v=16",
+      "./js/records.js": "./js/records.js?v=16",
+      "./js/store.js": "./js/store.js?v=16",
+      "./js/vendor/firebase.js": "./js/vendor/firebase.js?v=16"
     }
   }
   </script>
@@ -46,6 +47,7 @@
       <button type="button" data-menu="pool">一括登録<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" data-menu="blog">ブログ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" data-menu="master">マスタ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+      <button type="button" data-menu="notice">お知らせの管理<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
     </div>
   </nav>
 
@@ -55,10 +57,12 @@
     <header class="cal-header">
       <div class="cal-toolbar">
         <button id="brandBtn" class="brand" aria-label="京府医水泳部活動予定（今月に戻る）"><img src="img/kpum.png" width="124" height="144" alt=""><span>京府医水泳部活動予定</span></button>
+        <button id="noticeBtn" class="ghost-btn" aria-label="お知らせ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/></svg></button>
         <button id="jpgBtn" class="ghost-btn">JPG出力</button>
         <button id="lockBtn" class="ghost-btn">編集を終了</button>
         <button id="recordsBtn" class="ghost-btn">担当実績</button>
       </div>
+      <section id="notices" class="notices" aria-label="お知らせ"></section>
       <h2 id="recordsTitle">担当実績</h2>
       <div class="cal-titlebar">
         <span class="mnum" id="monthNum">–</span>
@@ -83,6 +87,7 @@
       <button type="button" class="seg-btn" data-sub="pool">一括登録</button>
       <button type="button" class="seg-btn" data-sub="blog">ブログ</button>
       <button type="button" class="seg-btn" data-sub="master">マスタ</button>
+      <button type="button" class="seg-btn" data-sub="notice">お知らせ</button>
     </div>
     <section id="editorView" class="editor-view"></section>
 
@@ -274,8 +279,40 @@
     </div>
   </div>
 
+  <div id="noticeOverlay" class="modal-overlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="noticeListTitle">
+      <div class="modal-head">
+        <h3 id="noticeListTitle">お知らせ</h3>
+        <button type="button" id="noticeCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div id="noticeList" class="notice-list"></div>
+    </div>
+  </div>
+
+  <div id="noticeFormOverlay" class="modal-overlay">
+    <form id="noticeForm" class="modal" novalidate>
+      <div class="modal-head">
+        <h3 id="noticeFormTitle"></h3>
+        <button type="button" id="noticeFormCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="form">
+        <div class="field"><label for="nDate">日付</label><input type="date" id="nDate"></div>
+        <div class="field"><label for="nTitle">件名</label><input type="text" id="nTitle" maxlength="200"></div>
+        <div class="field"><label for="nBody">本文</label><textarea id="nBody" rows="5" maxlength="5000"></textarea></div>
+        <div class="field"><label>表示</label><div id="nShow" class="seg" role="group" aria-label="表示"></div></div>
+      </div>
+      <p id="noticeError" class="pass-error" role="alert"></p>
+      <div class="modal-footer">
+        <button type="button" id="noticeDeleteBtn" class="danger-btn">削除</button>
+        <span class="spacer"></span>
+        <button type="button" id="noticeCancelBtn" class="ghost-btn">キャンセル</button>
+        <button type="submit" class="primary-btn">保存</button>
+      </div>
+    </form>
+  </div>
+
   <div id="loading" class="loading">処理中...</div>
 
-  <script type="module" src="js/app.js?v=15"></script>
+  <script type="module" src="js/app.js?v=16"></script>
 </body>
 </html>

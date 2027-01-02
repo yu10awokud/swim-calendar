@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// 予定と、部員の名前（担当実績の表に使う）は誰でも見られる。
+// 予定と、お知らせと、部員の名前（担当実績の表に使う）は誰でも見られる。
 // プール・曜日・部員の登録内容（回生・性別・学科など）を見ることと、追加・編集・削除は、
 // パスワードでログインした編集用アカウントだけができる。
 service cloud.firestore {
@@ -91,6 +91,23 @@ service cloud.firestore {
         && d.active is list && d.active.size() <= 300
         && d.former is list && d.former.size() <= 300
         && d.updatedAt == request.time;
+    }
+
+    // お知らせ。open が false のもの（非表示）は、編集者だけが見られる
+    function validNotice(d) {
+      return d.keys().hasOnly(['date', 'title', 'body', 'show', 'open', 'order', 'updatedAt'])
+        && isDate(d.date)
+        && isText(d.title, 200) && d.title.size() > 0 && isText(d.body, 5000)
+        && d.show in ['home', 'list', 'hidden']
+        && d.open == (d.show != 'hidden')
+        && d.order is number
+        && d.updatedAt == request.time;
+    }
+
+    match /notices/{id} {
+      allow read: if isEditor() || resource.data.open == true;
+      allow create, update: if isEditor() && validNotice(request.resource.data);
+      allow delete: if isEditor();
     }
 
     match /pools/{id} {

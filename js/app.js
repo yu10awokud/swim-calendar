@@ -3,6 +3,7 @@ import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL, BLOG_WRITE_URL } from './config.js';
 import { initEditor, loadMasters, mastersLoaded, renderEditor, fillPoolSelect, blogPage, isOff } from './editor.js';
+import { initNotices, loadNotices, renderNoticeAdmin } from './notices.js';
 import { arrowHeading, clearRecords, countingYear, getRecords, postState, refreshRecords, renderRecords, resetRecordView } from './records.js';
 
 const PRESET_COLORS = ['#4f86ff', '#ff6b6b', '#f6a609', '#38b48b', '#9b6dff', '#8a8a8a'];
@@ -18,7 +19,7 @@ const state = {
   later: [],             // 今月の活動予定が残っていないときだけ読み込む、来月の予定
   holidays: HOLIDAYS,
   view: 'home',          // 'home' / 'blog' / 'edit'
-  sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master'
+  sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master' / 'notice'
   blogTab: 'list',       // ブログ画面の中の画面：'list'（担当一覧）/ 'records'（担当実績）
   posts: null,           // ブログに記事がある練習日。読み込む前は null、読み込めなかったら false
   selected: '',          // 押して選んだ日。選んでいなければ空で、次の活動予定を表示する
@@ -108,8 +109,9 @@ function isBusy() {
   return writing || !!document.querySelector('.modal-overlay.show, #loading.show');
 }
 
-/** 予定に加えて、プールや部員の登録内容も最新にする */
+/** 予定に加えて、お知らせ、プールや部員の登録内容も最新にする */
 async function reloadAll() {
+  loadNotices();
   await reload();
   if (!state.isEditor) return;
   await refreshMasters();
@@ -272,7 +274,7 @@ function render() {
   }
   renderDetail(cells);
   renderBlog(cells);
-  if (canEdit()) renderEditor(state.sub);
+  if (canEdit()) renderSub();
 }
 
 // ===== 次の活動予定・選んだ日の詳細 =====
@@ -551,7 +553,7 @@ function showView() {
   document.body.classList.toggle('can-edit', canEdit());
   // 月に関係しない画面では、月の表示と切り替えボタンを隠す
   document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
-    : canEdit() && (state.sub === 'master' || (state.sub === 'blog' && blogPage() === 'records')));
+    : canEdit() && (['master', 'notice'].includes(state.sub) || (state.sub === 'blog' && blogPage() === 'records')));
   document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
   document.querySelectorAll('.menu-sub > *').forEach(b => b.classList.toggle('active',
     b.dataset.page ? view === 'blog' && b.dataset.page === blogTab : canEdit() && b.dataset.menu === state.sub));
@@ -563,10 +565,16 @@ function showView() {
     const cells = buildMonthCells();
     renderDetail(cells);
     renderBlog(cells);
-    if (canEdit()) renderEditor(state.sub);
+    if (canEdit()) renderSub();
   }
   if (view !== 'edit' && passDone) closePassphrase(false); // 「戻る」で編集画面から離れた
   if (view === 'edit' && editorKnown && !state.isEditor && !passDone) openEditor();
+}
+
+/** 編集者用の中の画面を表示する */
+function renderSub() {
+  if (state.sub === 'notice') renderNoticeAdmin();
+  else renderEditor(state.sub);
 }
 
 let wantedSub = ''; // メニューで押された編集画面。パスワードを入力したあとに開く
@@ -574,6 +582,7 @@ let wantedSub = ''; // メニューで押された編集画面。パスワード
 /** パスワードを入力済みかどうかを調べて、画面に反映する */
 async function refreshEditor() {
   state.isEditor = await store.isEditor();
+  loadNotices(); // 「非表示」のお知らせは、編集者だけが読み込める
   if (state.isEditor) await refreshMasters();
   editorKnown = true;
   if (state.isEditor && wantedSub) setSub(wantedSub);
@@ -1219,7 +1228,7 @@ function bindEvents() {
     state.view !== 'edit' && state.blogTab === 'list';
   setInterval(async () => {
     if (!canRefresh()) return;
-    await Promise.allSettled([loadPosts(true), refreshRecords(store)]);
+    await Promise.allSettled([loadPosts(true), refreshRecords(store), loadNotices()]);
     if (canRefresh()) load(state.year, state.month, true);
   }, 5 * 60 * 1000);
 
@@ -1260,8 +1269,9 @@ initColorPresets();
 initEditor({
   state, store, make, dateLabel, blogName, runWrite, notify, changeMonth, setSub, setColor, subTabs, toNextMonth, showView, loadPosts, reload, PRESET_COLORS,
   cells: buildMonthCells,
-  refresh: () => renderEditor(state.sub)
+  refresh: renderSub
 });
+initNotices({ store, make, runWrite, notify });
 bindEvents();
 goToday();
 refreshEditor();
