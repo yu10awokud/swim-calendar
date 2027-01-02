@@ -291,6 +291,10 @@ async function selectDay(dateStr) {
   const d = parseYmd(dateStr);
   if (d.getMonth() + 1 !== state.month) await load(d.getFullYear(), d.getMonth() + 1);
   else renderDetail(buildMonthCells());
+  // パソコンでは詳細が画面の下に隠れやすいので、見える位置まで動かす
+  if (matchMedia('(min-width: 960px)').matches) {
+    document.getElementById('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
 }
 
 function make(tag, className, text) {
