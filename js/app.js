@@ -392,6 +392,9 @@ function renderBlog(cells) {
   }
   if (BLOG_URL) {
     const link = make('a', 'primary-btn', 'ブログを確認する');
+    // 別のページが開くことを示す印。Heroicons の arrow-top-right-on-square を、小さくても見やすいように調整したもの
+    // （MIT License, Copyright (c) Tailwind Labs, Inc.）
+    link.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V13M7.5 16.5 21 3M15 3h6v6"/></svg>');
     link.href = BLOG_URL;
     link.target = '_blank';
     link.rel = 'noopener';
