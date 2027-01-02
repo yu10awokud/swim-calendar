@@ -457,7 +457,7 @@ span.row-date { font-weight: 700; }
   /* 右上のボタンは上の帯に置く */
   .cal-toolbar #brandBtn, [data-view="home"] .cal-toolbar::before, [data-view="home"] .cal-toolbar::after { display: none; }
   body:not([data-view="blog"]) .cal-toolbar {
-    position: fixed; z-index: 43; top: 15px; right: calc((100% - var(--w)) / 2 + 14px);
+    position: fixed; z-index: 43; top: 15px; right: 18px;
     margin: 0; padding: 0;
   }
   .can-edit .editor-tabs { max-width: 480px; margin-left: auto; margin-right: auto; }
