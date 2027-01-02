@@ -41,7 +41,6 @@ body {
 [data-view="home"] .cal-toolbar::before { top: -200px; }
 [data-view="home"] .cal-toolbar::after { height: 1px; color: #d3e0f8; }
 .brand img { width: auto; height: 42px; }
-.cal-toolbar .nav-btn { width: 32px; height: 32px; font-size: 18px; padding: 0; }
 body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 6px 11px; font-size: 13px; }
 .nav-btn {
   width: 36px; height: 36px; border: 1px solid var(--line);
@@ -53,7 +52,11 @@ body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 6px 11px; font-s
 .cal-titlebar { display: flex; align-items: baseline; gap: 12px; }
 .cal-titlebar .mnum  { font-size: 46px; font-weight: 800; line-height: 1; }
 .cal-titlebar .mname { font-size: 30px; font-weight: 700; }
-.cal-titlebar .year  { margin-left: auto; font-size: 30px; font-weight: 800; }
+.cal-titlebar .year  { align-self: baseline; font-size: 30px; font-weight: 800; }
+/* 右端の「‹ › 2027」。月の切り替えは年と高さの中心をそろえ、上下の余白を打ち消して見出しの高さを変えない */
+.year-side { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.month-nav { display: flex; gap: 8px; margin: -8px 0; }
+.month-nav .nav-btn { width: 32px; height: 32px; font-size: 18px; padding: 0; }
 
 .ghost-btn, .primary-btn, .danger-btn {
   border-radius: 9px; padding: 7px 13px; font-size: 14px; cursor: pointer;
@@ -299,6 +302,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 [data-view="blog"] .cal-header { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 8px; }
 [data-view="blog"] .cal-toolbar { margin-bottom: 0; }
 [data-view="blog"] .cal-titlebar { gap: 8px; }
+[data-view="blog"] .year-side { margin-left: 0; }
 /* 上のボタンは「担当実績」だけにし、月の切り替えは一覧の見出しの横に置く */
 [data-view="blog"] .cal-toolbar > :not(#recordsBtn), body:not([data-view="blog"]) #recordsBtn { display: none; }
 .back-btn {
@@ -312,7 +316,6 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .back-btn:focus-visible { outline: 2px solid var(--accent); }
 #recordsTitle { display: none; margin: 0; font-size: 20px; line-height: 1.2; }
 [data-view="blog"].no-month #recordsTitle { display: block; }
-[data-view="blog"] .cal-titlebar .year { margin-left: 0; }
 .blog-next { color: var(--accent); font-size: 12px; font-weight: 700; }
 .blog-state + .blog-next { margin-left: 8px; }
 .blog-list .past { color: var(--muted); }
@@ -323,9 +326,9 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .editor-tabs .seg-btn { flex: 1; padding: 9px 2px; font-size: 13px; white-space: nowrap; }
 .can-edit:not([data-sub="calendar"]) .editor-view { display: block; }
 .can-edit:not([data-sub="calendar"]) .layout { display: none; }
-.no-month .cal-titlebar, .no-month #prevMonth, .no-month #nextMonth { display: none; }
+.no-month .cal-titlebar, [data-view="blog"] .month-nav { display: none; }
 /* カレンダー以外の画面では、月の切り替えを見出しの横に置く */
-.can-edit:not([data-sub="calendar"]) :is(#prevMonth, #nextMonth) { display: none; }
+.can-edit:not([data-sub="calendar"]) .month-nav { display: none; }
 .editor-view h2 { margin: 0 0 4px; font-size: 17px; }
 .editor-view .rows + .ghost-btn { margin-bottom: 22px; }
 .sub-tabs { display: flex; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -456,8 +459,8 @@ span.row-date { font-weight: 700; }
   .tabs .menu-sub > .active { color: var(--accent); font-weight: 700; }
   /* 編集者用の印の南京錠 */
   .tabs .menu-sub svg { flex: none; width: 17px; height: 17px; stroke-width: 2; color: var(--muted); }
-  /* メニューと同じ内容のボタンは、メニューを開いている間は出さない */
-  .menu-open #editorTabs, .menu-open #recordsBtn, .menu-open #backBtn { display: none; }
+  /* 担当実績へはメニューから移る。ほかのメニューと同じ内容のボタンも、メニューを開いている間は出さない */
+  #recordsBtn.ghost-btn, .menu-open #editorTabs, .menu-open #backBtn { display: none; }
   /* 右上のボタンは上の帯に置く */
   .cal-toolbar #brandBtn, [data-view="home"] .cal-toolbar::before, [data-view="home"] .cal-toolbar::after { display: none; }
   body:not([data-view="blog"]) .cal-toolbar {
@@ -496,12 +499,14 @@ span.row-date { font-weight: 700; }
   #app { padding: calc(6 * var(--u)); }
   .cal-header { padding: calc(8 * var(--u)) calc(2 * var(--u)) calc(12 * var(--u)); }
   .cal-toolbar { gap: 5px; margin-bottom: calc(6 * var(--u)); }
-  .cal-toolbar .nav-btn { width: 28px; height: 28px; font-size: 16px; }
+  .year-side { gap: calc(12 * var(--u)); }
+  .month-nav { gap: 5px; }
+  .month-nav .nav-btn { width: 28px; height: 28px; font-size: 16px; }
   .cal-toolbar .ghost-btn { padding: 6px 12px; font-size: 13px; }
   body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 0 8px; height: 28px; font-size: 12px; }
   /* ボタンは小さく見せるが、指で押せる範囲は広くとる */
-  .cal-toolbar :is(.nav-btn, .ghost-btn) { position: relative; }
-  .cal-toolbar :is(.nav-btn, .ghost-btn)::after { content: ''; position: absolute; inset: -8px -2px; }
+  .month-nav .nav-btn, .cal-toolbar .ghost-btn { position: relative; }
+  .month-nav .nav-btn::after, .cal-toolbar .ghost-btn::after { content: ''; position: absolute; inset: -8px -2px; }
   .brand { gap: calc(9 * var(--u)); font-size: calc(21 * var(--u)); }
   .brand img { height: calc(46 * var(--u)); }
   .cal-titlebar { gap: calc(12 * var(--u)); }
@@ -532,7 +537,7 @@ span.row-date { font-weight: 700; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { background: #fff; }
   body { padding-left: 0; }
-  .topbar, .cal-toolbar, .error-bar, .detail, .tabs, .blog-view, .editor-tabs, .editor-view { display: none !important; }
+  .topbar, .cal-toolbar, .month-nav, .error-bar, .detail, .tabs, .blog-view, .editor-tabs, .editor-view { display: none !important; }
   .layout { display: block; }
   .day.selected { box-shadow: none; }
   .modal-overlay, .loading { display: none !important; }

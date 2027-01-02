@@ -55,8 +55,6 @@
     <header class="cal-header">
       <div class="cal-toolbar">
         <button id="brandBtn" class="brand" aria-label="京府医水泳部活動予定（今月に戻る）"><img src="img/kpum.png" width="124" height="144" alt=""><span>京府医水泳部活動予定</span></button>
-        <button id="prevMonth" class="nav-btn" aria-label="前の月">‹</button>
-        <button id="nextMonth" class="nav-btn" aria-label="次の月">›</button>
         <button id="jpgBtn" class="ghost-btn">JPG出力</button>
         <button id="lockBtn" class="ghost-btn">編集を終了</button>
         <button id="recordsBtn" class="ghost-btn">担当実績</button>
@@ -65,7 +63,13 @@
       <div class="cal-titlebar">
         <span class="mnum" id="monthNum">–</span>
         <span class="mname" id="monthName">–</span>
-        <span class="year" id="yearLabel">----</span>
+        <span class="year-side">
+          <span class="month-nav">
+            <button id="prevMonth" class="nav-btn" aria-label="前の月">‹</button>
+            <button id="nextMonth" class="nav-btn" aria-label="次の月">›</button>
+          </span>
+          <span class="year" id="yearLabel">----</span>
+        </span>
       </div>
     </header>
 
@@ -266,7 +270,7 @@
         <button type="button" id="missingCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
       </div>
       <ul id="missingList" class="missing-list"></ul>
-      <a id="writeBtn" class="primary-btn" target="_blank" rel="noopener">ブログを書く</a>
+      <a id="writeBtn" class="primary-btn" target="_blank" rel="noopener">ブログを書く<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V13M7.5 16.5 21 3M15 3h6v6"/></svg></a>
     </div>
   </div>
 
