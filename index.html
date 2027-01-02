@@ -289,28 +289,6 @@
     </div>
   </div>
 
-  <div id="noticeFormOverlay" class="modal-overlay">
-    <form id="noticeForm" class="modal" novalidate>
-      <div class="modal-head">
-        <h3 id="noticeFormTitle"></h3>
-        <button type="button" id="noticeFormCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
-      </div>
-      <div class="form">
-        <div class="field"><label for="nDate">日付</label><input type="date" id="nDate"></div>
-        <div class="field"><label for="nTitle">件名</label><input type="text" id="nTitle" maxlength="200"></div>
-        <div class="field"><label for="nBody">本文</label><textarea id="nBody" rows="5" maxlength="5000"></textarea></div>
-        <div class="field"><label>表示</label><div id="nShow" class="seg" role="group" aria-label="表示"></div></div>
-      </div>
-      <p id="noticeError" class="pass-error" role="alert"></p>
-      <div class="modal-footer">
-        <button type="button" id="noticeDeleteBtn" class="danger-btn">削除</button>
-        <span class="spacer"></span>
-        <button type="button" id="noticeCancelBtn" class="ghost-btn">キャンセル</button>
-        <button type="submit" class="primary-btn">保存</button>
-      </div>
-    </form>
-  </div>
-
   <div id="loading" class="loading">処理中...</div>
 
   <script type="module" src="js/app.js?v=16"></script>

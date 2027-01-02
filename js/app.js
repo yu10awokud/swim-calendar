@@ -582,7 +582,6 @@ let wantedSub = ''; // メニューで押された編集画面。パスワード
 /** パスワードを入力済みかどうかを調べて、画面に反映する */
 async function refreshEditor() {
   state.isEditor = await store.isEditor();
-  loadNotices(); // 「非表示」のお知らせは、編集者だけが読み込める
   if (state.isEditor) await refreshMasters();
   editorKnown = true;
   if (state.isEditor && wantedSub) setSub(wantedSub);
@@ -1271,7 +1270,8 @@ initEditor({
   cells: buildMonthCells,
   refresh: renderSub
 });
-initNotices({ store, make, runWrite, notify });
+initNotices({ store, make, dateLabel, runWrite, notify });
 bindEvents();
 goToday();
+loadNotices();
 refreshEditor();

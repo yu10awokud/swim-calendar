@@ -93,21 +93,11 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
-    // お知らせ。open が false のもの（非表示）は、編集者だけが見られる
-    function validNotice(d) {
-      return d.keys().hasOnly(['date', 'title', 'body', 'show', 'open', 'order', 'updatedAt'])
-        && isDate(d.date)
-        && isText(d.title, 200) && d.title.size() > 0 && isText(d.body, 5000)
-        && d.show in ['home', 'list', 'hidden']
-        && d.open == (d.show != 'hidden')
-        && d.order is number
+    // お知らせ。全件を1つの文書にまとめている
+    function validNotices(d) {
+      return d.keys().hasOnly(['items', 'updatedAt'])
+        && d.items is list && d.items.size() <= 1000
         && d.updatedAt == request.time;
-    }
-
-    match /notices/{id} {
-      allow read: if isEditor() || resource.data.open == true;
-      allow create, update: if isEditor() && validNotice(request.resource.data);
-      allow delete: if isEditor();
     }
 
     match /pools/{id} {
@@ -127,7 +117,9 @@ service cloud.firestore {
 
     match /public/{id} {
       allow read: if true;
-      allow create, update: if isEditor() && id == 'roster' && validRoster(request.resource.data);
+      allow create, update: if isEditor()
+        && ((id == 'roster' && validRoster(request.resource.data))
+          || (id == 'notices' && validNotices(request.resource.data)));
     }
 
     // 以前の「毎週の予定」の控え。追加だけでき、変更・削除はできない

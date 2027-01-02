@@ -112,27 +112,16 @@ export async function loadPostDates() {
 
 // ===== お知らせ =====
 
-/** お知らせの一覧。「非表示」のものは、編集者だけが読み込める。 */
+/** お知らせの一覧（新しい順）。開くたびの読み込みを1回分で済ませるため、全件を1つの文書にまとめている。 */
 export async function loadNotices() {
-  const editor = await isEditor();
-  const snap = await withTimeout(fb.getDocs(editor ? fb.collection(editDb, 'notices')
-    : fb.query(fb.collection(readDb, 'notices'), fb.where('open', '==', true))));
-  return snap.docs.map(d => { const { updatedAt, open, ...n } = d.data(); return { ...n, id: d.id }; });
+  const open = await withTimeout(fb.getDocs(fb.collection(readDb, 'public')));
+  const doc = open.docs.find(d => d.id === 'notices');
+  return doc ? { items: doc.data().items, rev: revOf(doc.data()) } : { items: [], rev: null };
 }
 
-/** id があれば変更、なければ追加する。show は 'home'（ホームに表示）/ 'list'（一覧のみ）/ 'hidden'（非表示） */
-export async function saveNotice({ id, date, title, body, show, order }) {
-  const col = fb.collection(editDb, 'notices');
-  const batch = fb.writeBatch(editDb);
-  batch.set(id ? fb.doc(col, id) : fb.doc(col),
-    { date, title, body, show, order, open: show !== 'hidden', updatedAt: fb.serverTimestamp() });
-  await withTimeout(batch.commit());
-}
-
-export async function deleteNotice(id) {
-  const batch = fb.writeBatch(editDb);
-  batch.delete(fb.doc(editDb, 'notices', id));
-  await withTimeout(batch.commit());
+/** rev は読み込んだときの版。その後に他の人が変えていたら、何も書き込まない。 */
+export async function saveNotices(items, rev) {
+  await guarded([{ ref: fb.doc(editDb, 'public', 'notices'), rev, set: { items, updatedAt: fb.serverTimestamp() } }]);
 }
 
 // ===== 予定の書き込み =====

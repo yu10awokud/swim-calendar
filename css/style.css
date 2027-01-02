@@ -320,52 +320,44 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .blog-state + .blog-next { margin-left: 8px; }
 .blog-list .past { color: var(--muted); }
 
-/* お知らせ：ホームの欄 */
+/* お知らせ：ホームの欄と、ベルから開く一覧 */
 .notices { display: none; }
 [data-view="home"] .notices:not(:empty) { display: block; margin: 0 0 18px; padding: 9px 12px 5px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
 .notices h2 { margin: 0 0 2px; color: var(--accent); font-size: 12px; }
-.notice-line {
-  display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 6px 0; border: none; background: none; color: var(--text);
-  font: inherit; font-size: 14px; line-height: 1.45; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
-}
-.notice-line + .notice-line { border-top: 1px solid #e8ebf0; }
-.notice-date { flex: 0 0 auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.notice-line .notice-date { min-width: 2.9em; }
-.notice-title { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
-/* 押すと続きが見られることを示す矢印 */
-.notice-line::after, summary.notice-head::after {
-  content: ''; flex: 0 0 auto; align-self: center; width: 6px; height: 6px; margin-right: 3px;
-  border: solid var(--muted); border-width: 1.6px 1.6px 0 0; transform: rotate(45deg);
-}
-.notice-line:focus-visible, .notice-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-/* お知らせ：ベルと一覧 */
+.notice-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.notice-item + .notice-item { border-top: 1px solid #e8ebf0; }
+.notice-text { flex: 0 0 100%; margin: 0; color: var(--text); font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.notice-text a { color: var(--accent); }
+.notice-list { margin-top: 10px; border-top: 1px solid var(--line); max-height: 66vh; overflow-y: auto; }
+.notice-list .notice-item { padding: 10px 2px; border-top: none; border-bottom: 1px solid var(--line); }
 #noticeBtn { display: inline-flex; align-items: center; justify-content: center; }
 body:not([data-view="home"]) #noticeBtn { display: none; }
 #noticeBtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.notice-list { margin-top: 10px; border-top: 1px solid var(--line); max-height: 66vh; overflow-y: auto; }
-.notice-item { border-bottom: 1px solid var(--line); }
-.notice-head { display: flex; align-items: baseline; gap: 12px; padding: 11px 2px; font-size: 15px; line-height: 1.45; list-style: none; }
-.notice-head::-webkit-details-marker { display: none; }
-summary.notice-head { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-summary.notice-head::after { transform: rotate(135deg); }
-[open] > summary.notice-head::after { transform: rotate(-45deg); }
-.notice-head .notice-date { min-width: 5.9em; }
-.notice-body { margin: 0; padding: 0 2px 14px; font-size: 14px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
-.notice-body a { color: var(--accent); }
 
-/* お知らせの管理 */
-.notice-tools { margin: 10px 0 14px; }
-.notice-rows .row { display: grid; grid-template-columns: 5.9em minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; }
-.notice-rows .notice-title { font-size: 15px; line-height: 1.45; }
-.notice-rows .select { grid-column: 2; grid-row: 2; max-width: 11em; padding-top: 7px; padding-bottom: 7px; }
-.notice-rows .is-hidden .notice-title { color: var(--muted); }
-@media (min-width: 561px) {
-  .notice-rows .row { grid-template-columns: 5.9em minmax(0, 1fr) 11em auto; }
-  .notice-rows .select { grid-column: 3; grid-row: 1; }
+/* お知らせの管理。担当一覧と同じ見た目の表で、そのまま書き換えられる */
+.notice-tools { margin: 10px 0 12px; }
+.notice-table { margin-bottom: 14px; }
+.notice-table td { padding-top: 7px; padding-bottom: 7px; }
+.notice-table thead td { padding: 0; border-bottom-color: #a3acba; }
+.notice-table td:nth-child(4) { width: 100%; }
+/* 幅は、一番長い選択肢に合わせる */
+.notice-table td:nth-child(2) select { min-width: calc(4em + 20px); }
+.notice-table td:nth-child(3) select { min-width: calc(3em + 20px); }
+.notice-table td:nth-child(5) select { min-width: calc(6em + 20px); }
+.notice-table .icon-btn { display: block; margin: 0 0 0 auto; }
+.notice-day { position: relative; display: block; cursor: pointer; }
+.notice-day input { position: absolute; inset: -7px 0; width: 100%; height: calc(100% + 14px); margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.notice-select {
+  display: block; width: 100%; margin: 0; padding: 5px 18px 5px 0; border: none; border-radius: 4px; color: inherit; font: inherit; cursor: pointer; -webkit-appearance: none; appearance: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a94a6' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 4px center / 9px;
 }
-#nShow { display: flex; }
-#nShow .seg-btn { flex: 1; padding: 9px 2px; font-size: 13px; white-space: nowrap; }
+.notice-input {
+  display: block; width: 100%; margin: 0; padding: 6px 9px; border: 1px solid transparent; border-radius: 7px; background: #f4f6f9; color: inherit;
+  font: inherit; line-height: 1.5; resize: none; overflow: hidden;
+}
+.notice-input::placeholder { color: #a9b1bf; }
+.notice-input:focus { outline: none; border-color: var(--accent); background: #fff; }
+.notice-select:focus-visible, .notice-day:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 編集者用の中の切り替え */
 .editor-tabs, .editor-view { display: none; }
@@ -453,7 +445,7 @@ span.row-date { font-weight: 700; }
   box-shadow: 0 2px 12px rgba(15,23,42,.12);
 }
 /* 登録ボタンの帯がある画面では、お知らせをその上に出す */
-.can-edit[data-sub="pool"] .loading, .can-edit[data-sub="blog"] .loading { bottom: calc(138px + env(safe-area-inset-bottom)); }
+.can-edit:is([data-sub="pool"], [data-sub="blog"], [data-sub="notice"]) .loading { bottom: calc(138px + env(safe-area-inset-bottom)); }
 .loading { white-space: nowrap; pointer-events: none; }
 .save-bar .primary-btn { flex: 0 0 auto; padding: 9px 16px; }
 .primary-btn:disabled { opacity: .4; cursor: default; }
@@ -465,6 +457,11 @@ span.row-date { font-weight: 700; }
 .row-dow.is-sat { color: var(--sat); }
 .row-pools { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; line-height: 1.5; }
 .row-pools.is-empty { color: var(--muted); }
+
+/* お知らせ：幅があるときは、1件を1行に並べる */
+@media (min-width: 561px) {
+  .notices .notice-item { display: grid; grid-template-columns: 2.9em 4.3em 3.3em minmax(0, 1fr); gap: 12px; }
+}
 
 /* PC：上の帯と左のメニュー。カレンダーは中央に置く */
 @media (min-width: 960px) {
@@ -518,6 +515,7 @@ span.row-date { font-weight: 700; }
   .save-bar { bottom: 12px; }
   .detail { scroll-margin-bottom: 16px; }
   .blog-list :is(th, td):nth-child(-n+2) { padding-right: 44px; }
+  .notice-table :is(th, td):nth-child(-n+3) { padding-right: 26px; }
 }
 
 /* 通信エラーの表示 */
@@ -551,6 +549,18 @@ span.row-date { font-weight: 700; }
   .month-nav .nav-btn { width: 28px; height: 28px; font-size: 16px; }
   .cal-toolbar .ghost-btn { padding: 6px 12px; font-size: 13px; }
   body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 0 8px; height: 28px; font-size: 12px; }
+  /* お知らせの管理：5列は入らないので、内容だけを下の段に置く。文字は、押したときに画面が拡大されない大きさにする */
+  .notice-table :is(thead, tbody) { display: block; }
+  .notice-table tr { display: grid; grid-template-columns: minmax(0, 1fr) 5.9em 4.9em 7.7em; gap: 0 5px; align-items: center; border-bottom: 1px solid var(--line); font-size: 16px; }
+  .notice-table thead tr { border-bottom-color: #a3acba; }
+  .notice-table :is(th, td) { padding: 6px 0; border: none; }
+  .notice-table th { font-size: 12px; padding: 2px 0; }
+  .notice-table :is(th, td):nth-child(5) { grid-area: 1 / 4; }
+  .notice-table :is(th, td):nth-child(4) { grid-area: 2 / 1 / 3 / 5; width: auto; }
+  .notice-table tbody td:nth-child(4) { padding-right: 38px; }
+  .notice-table td:nth-child(6) { grid-area: 2 / 4; justify-self: end; }
+  .notice-table thead td { display: none; }
+  .notice-day { font-size: 14px; }
   /* ボタンは小さく見せるが、指で押せる範囲は広くとる */
   .month-nav .nav-btn, .cal-toolbar .ghost-btn { position: relative; }
   .month-nav .nav-btn::after, .cal-toolbar .ghost-btn::after { content: ''; position: absolute; inset: -8px -2px; }
@@ -590,4 +600,14 @@ span.row-date { font-weight: 700; }
   .modal-overlay, .loading { display: none !important; }
   #app { max-width: 100%; padding: 0; }
   .day { min-height: 96px; }
+}
+
+/* 幅の狭いスマホの、お知らせの管理 */
+@media (max-width: 389px) {
+  .notice-table tr { grid-template-columns: minmax(0, 1fr) 5.5em 4.5em 7.5em; font-size: 14px; }
+  .notice-day { font-size: 13px; }
+}
+@media (max-width: 359px) {
+  .notice-table tr { gap: 0 2px; font-size: 13px; }
+  .notice-day { font-size: 11px; }
 }

@@ -133,7 +133,7 @@ function monthHeading(text) {
   return arrowHeading(app.make, app.state.month + text, ['前の月', '次の月'], app.changeMonth);
 }
 
-function saveBar(text, label, enabled, onClick) {
+export function saveBar(text, label, enabled, onClick) {
   const bar = app.make('div', 'save-bar');
   bar.appendChild(app.make('span', '', text));
   const b = button(label, 'primary-btn', onClick);
