@@ -100,11 +100,10 @@ function appendStatus(box) {
   if (status === 'failed') box.appendChild(button('再試行', 'ghost-btn', loadNotices));
 }
 
+/** 1件分の表示。対象者と種別は管理用なので、ここには出さない */
 function itemOf(n, short) {
   const item = app.make('div', 'notice-item');
   item.appendChild(app.make('span', 'notice-date', dateText(n.date, short)));
-  item.appendChild(app.make('span', 'notice-target', n.target));
-  item.appendChild(app.make('span', 'notice-kind', n.kind));
   item.appendChild(textOf(n.text));
   return item;
 }
