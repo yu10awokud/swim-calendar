@@ -259,15 +259,15 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 
 /* ブログ画面 */
 .blog-view h2 { margin: 18px 0 6px; }
-.blog-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.blog-list li {
-  display: flex; align-items: baseline; gap: 12px;
-  padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: 14px;
-}
-.blog-date { flex: 0 0 5.2em; }
-.blog-name { flex: 0 0 auto; font-weight: 700; }
-.blog-place { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.blog-state { flex: 0 0 auto; font-size: 12px; }
+.blog-list { width: 100%; border-collapse: collapse; font-size: 14px; }
+.blog-list th, .blog-list td { padding: 10px 12px 10px 2px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; white-space: nowrap; }
+.blog-list th { padding-top: 4px; padding-bottom: 6px; border-bottom-color: #a3acba; color: var(--muted); font-size: 12px; font-weight: 400; }
+.blog-list :is(th, td):last-child { padding-right: 2px; }
+.blog-date { min-width: 5.2em; }
+.blog-list .blog-name { min-width: 4.4em; font-weight: 700; }
+/* 残りの幅をすべて使い、入りきらない分は「…」にする */
+.blog-list .blog-place { width: 100%; max-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.blog-state { font-size: 12px; }
 .blog-state.is-missing { color: var(--sun); font-weight: 700; }
 .missing { margin-top: 12px; line-height: 1.5; }
 .missing-label, .missing-note, .missing-names { display: block; }
@@ -313,7 +313,8 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 #recordsTitle { display: none; margin: 0; font-size: 20px; line-height: 1.2; }
 [data-view="blog"].no-month #recordsTitle { display: block; }
 [data-view="blog"] .cal-titlebar .year { margin-left: 0; }
-.blog-next { flex: 0 0 auto; color: var(--accent); font-size: 12px; font-weight: 700; }
+.blog-next { color: var(--accent); font-size: 12px; font-weight: 700; }
+.blog-state + .blog-next { margin-left: 8px; }
 .blog-list .past { color: var(--muted); }
 
 /* 編集者用の中の切り替え */

@@ -407,26 +407,30 @@ function renderBlog(cells) {
   box.appendChild(arrowHeading(make, state.month + '月の担当一覧', ['前の月', '次の月'], changeMonth));
 
   const today = ymd(new Date());
-  const list = make('ul', 'blog-list');
+  const table = make('table', 'blog-list');
+  const head = table.createTHead().insertRow();
+  ['日付', '氏名', '場所', '状態'].forEach(t => { head.appendChild(make('th', '', t)).scope = 'col'; });
+  const list = table.createTBody();
   let nextFound = false;
   cells.filter(c => c.inMonth).forEach(c => {
     c.blocks.filter(b => b.kind === 'practice' && b.s.blogUser).forEach(b => {
       const over = c.date < today;
       const post = postState(c.date, state.posts);
       const late = post === 'missing';
-      const row = make('li', over && !late ? 'past' : '');
-      row.appendChild(make('span', 'blog-date', dateLabel(c.date)));
-      row.appendChild(make('span', 'blog-name', blogName(b.s)));
-      row.appendChild(make('span', 'blog-place', b.s.place));
-      if (late || post === 'done') row.appendChild(make('span', late ? 'blog-state is-missing' : 'blog-state', late ? '未提出' : '提出済み'));
+      const row = make('tr', over && !late ? 'past' : '');
+      row.appendChild(make('td', 'blog-date', dateLabel(c.date)));
+      row.appendChild(make('td', 'blog-name', blogName(b.s)));
+      row.appendChild(make('td', 'blog-place', b.s.place));
+      const status = row.appendChild(make('td'));
+      if (late || post === 'done') status.appendChild(make('span', late ? 'blog-state is-missing' : 'blog-state', late ? '未提出' : '提出済み'));
       if (!over && !nextFound) {
-        row.appendChild(make('span', 'blog-next', '次の担当'));
+        status.appendChild(make('span', 'blog-next', '次の担当'));
         nextFound = true;
       }
       list.appendChild(row);
     });
   });
-  if (list.children.length) box.appendChild(list);
+  if (list.children.length) box.appendChild(table);
   else box.appendChild(make('p', 'detail-empty', 'この月のブログ担当は、まだ決まっていません。'));
 }
 
