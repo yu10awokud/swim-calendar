@@ -428,10 +428,10 @@ span.row-date { font-weight: 700; }
   .menu-btn svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
   .menu-btn:hover { background: #dfeafd; }
   .menu-btn:focus-visible, .menu-sub > :focus-visible { outline: 2px solid var(--accent); }
-  /* カレンダーの幅は、メニューを開いたときに画面の右端まで届く大きさ。閉じている間は、同じ大きさのまま中央に置く */
-  body { --menu: 0px; --w: min(100% - 226px, 1720px); }
-  .menu-open { --menu: 220px; }
-  #app { width: var(--w); max-width: none; margin: 0 0 0 max((100% - var(--w)) / 2, var(--menu)); transition: margin-left .25s ease; }
+  /* どの画面も、メニューを除いた残りの幅の中央に置く。カレンダーの幅は、メニューを開いても閉じても同じ */
+  body { --menu: 0px; --w: calc(100% - 224px); }
+  .menu-open { --menu: 212px; }
+  #app { width: var(--w); max-width: none; margin: 0 0 0 calc((100% + var(--menu) - var(--w)) / 2); transition: margin-left .25s ease; }
   .tabs {
     top: 62px; right: auto; width: 212px; flex-direction: column; gap: 2px; padding: 12px 10px; overflow-y: auto;
     border: none; border-right: 1px solid var(--line);
