@@ -111,7 +111,7 @@ async function latestPosts() {
 /**
  * ブログに記事がある練習日と、手動の訂正。
  * posted は [練習日, 提出日時] の配列。提出日時は、システムが記事を見つけた時刻（'2027-01-08T21:14'）。
- * 記録を始める前の記事は空。fixes は { 練習日: 訂正した提出日時（未提出にしたときは空） }。
+ * 2026年12月までの記事は、ブログに書かれた投稿時刻。分からなければ空。fixes は { 練習日: 訂正した提出日時（未提出にしたときは空） }。
  */
 export async function loadPostDates() {
   const [saved, latest, open] = await Promise.all([

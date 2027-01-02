@@ -65,7 +65,7 @@ function rowOf(e, posts) {
   return tr;
 }
 
-/** '2027-01-08T21:14' → '1/8 21:14'。時刻の記録を始める前の記事は、提出済みとだけ出す */
+/** '2027-01-08T21:14' → '1/8 21:14'。時刻が分からなければ、提出済みとだけ出す */
 function atText(at) {
   if (!at) return '提出済み';
   const [, month, day, time] = at.match(/^\d+-(\d+)-(\d+)T(.+)$/);
