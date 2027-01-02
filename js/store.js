@@ -1,10 +1,12 @@
 // 予定データの読み書き（Firebase）。画面側はこのファイルの関数だけを使う。
 import * as fb from './vendor/firebase.js';
-import { FIREBASE_CONFIG, EDITOR_EMAIL, POSTS_URL } from './config.js';
+import { FIREBASE_CONFIG, EDITOR_EMAIL, POSTS_URL, LATEST_POSTS_URL } from './config.js';
 import { viewMonths } from './dates.js';
+import { titleDates } from './posts.js';
 
 const DEFAULT_COLOR = '#4f86ff';
 const TIMEOUT_MS = 15000;
+const LATEST_TIMEOUT_MS = 6000;
 
 // 閲覧用と編集用で接続を分ける。パスワードが無効になっても、閲覧には影響しない。
 const readDb = fb.getFirestore(fb.initializeApp(FIREBASE_CONFIG, 'reader'));
@@ -82,11 +84,30 @@ export async function loadBlogRecords(from, to) {
   };
 }
 
-/** ブログに記事がある練習日の一覧。GitHub が1日に数回、自動で作り直すファイルを読む。 */
-export async function loadPostDates() {
+/** GitHub が1日に数回、自動で書き足している一覧（9月からのすべての記事） */
+async function savedPosts() {
   const res = await withTimeout(fetch(POSTS_URL, { cache: 'no-cache' }));
   if (!res.ok) throw new StoreError('posts', 'ブログの記事一覧を読み込めませんでした');
-  return Object.values((await res.json()).posts).flat();
+  return (await res.json()).posts;
+}
+
+/** 今のブログの最新30件。読めなくても、GitHub の一覧だけで表示を続ける。 */
+async function latestPosts() {
+  if (!LATEST_POSTS_URL) return {};
+  try {
+    const res = await fetch(LATEST_POSTS_URL, { signal: AbortSignal.timeout(LATEST_TIMEOUT_MS) });
+    const { items } = await res.json();
+    return Object.fromEntries(items.filter(p => p.id && p.posted).map(p => [p.id, titleDates(p.title, p.posted)]));
+  } catch (err) {
+    console.warn('最新の記事を確認できませんでした', err);
+    return {};
+  }
+}
+
+/** ブログに記事がある練習日の一覧。同じ記事が両方にあれば、最新のタイトルを使う。 */
+export async function loadPostDates() {
+  const [saved, latest] = await Promise.all([savedPosts(), latestPosts()]);
+  return Object.values({ ...saved, ...latest }).flat();
 }
 
 // ===== 予定の書き込み =====

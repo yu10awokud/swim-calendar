@@ -20,6 +20,9 @@ export const BLOG_WRITE_URL = 'https://kpumswim.jugem.jp/manage/';
 // ブログに記事がある練習日の一覧（.github/workflows/blog-posts.yml が自動で作り直す）
 export const POSTS_URL = 'https://raw.githubusercontent.com/yu10awokud/swim-calendar/blog-data/blog-posts.json';
 
+// 最新の記事をその場で確かめる GAS（gas/blog-latest.gs）のURL。空のあいだは、上の一覧だけを使う
+export const LATEST_POSTS_URL = '';
+
 // ブログの担当回数と提出状況を数え始める日（これより前の練習は対象にしない）
 export const BLOG_FROM = '2026-09-01';
 

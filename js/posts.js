@@ -8,10 +8,10 @@ import { pad, parseYmd } from './dates.js';
  */
 export function titleDates(title, posted) {
   const thisYear = parseYmd(posted).getFullYear();
-  const text = title.normalize('NFKC').replace(/(?<!\d)(\d{2})(?=[/.-]\d{1,2}[/.-]\d{1,2}(?!\d))/g,
-    yy => (Math.abs(2000 + Number(yy) - thisYear) <= 1 ? '20' + yy : yy));
+  const text = title.replace(/<!\[CDATA\[|\]\]>/g, '').normalize('NFKC').replace(/(^|\D)(\d{2})(?=[/.-]\d{1,2}[/.-]\d{1,2}(?!\d))/g,
+    (all, before, yy) => before + (Math.abs(2000 + Number(yy) - thisYear) <= 1 ? '20' + yy : yy));
   const found = [];
-  const pattern = /(?:(\d{4})\s*[年/.-]\s*)?(?<!\d)(\d{1,2})\s*[月/.-]\s*(\d{1,2})(?!\d)/g;
+  const pattern = /(?:^|\D)(?:(\d{4})\s*[年/.-]\s*)?(\d{1,2})\s*[月/.-]\s*(\d{1,2})(?!\d)/g;
   for (const [, year, month, day] of text.matchAll(pattern)) {
     const written = year ? make(Number(year), month, day) : '';
     const far = !written || Math.abs(parseYmd(written) - parseYmd(posted)) > 200 * 86400000;

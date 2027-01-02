@@ -23,7 +23,7 @@ for (const item of items) {
   const posted = (item.match(/<dc:date>(\d{4}-\d{2}-\d{2})/) || [])[1];
   const id = (item.match(/eid=(\d+)/) || [])[1];
   if (!title || !posted || !id) continue;
-  const dates = titleDates(title.replace(/<!\[CDATA\[|\]\]>/g, ''), posted).filter(d => d >= BLOG_FROM);
+  const dates = titleDates(title, posted).filter(d => d >= BLOG_FROM);
   if (dates.length) posts[id] = dates; // タイトルが直されたら、新しい日付に置き換わる
   else delete posts[id];
 }
