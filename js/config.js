@@ -21,7 +21,7 @@ export const BLOG_WRITE_URL = 'https://kpumswim.jugem.jp/manage/';
 export const POSTS_URL = 'https://raw.githubusercontent.com/yu10awokud/swim-calendar/blog-data/blog-posts.json';
 
 // 最新の記事をその場で確かめる GAS（gas/blog-latest.gs）のURL。空のあいだは、上の一覧だけを使う
-export const LATEST_POSTS_URL = '';
+export const LATEST_POSTS_URL = 'https://script.google.com/macros/s/AKfycby92p0huo4tk5Gef8GhIrBg99N3rc-hAvHNpxON1AoJGU9wxcnBZ8OnZTb2N2dJsX-2/exec';
 
 // ブログの担当回数と提出状況を数え始める日（これより前の練習は対象にしない）
 export const BLOG_FROM = '2026-09-01';
