@@ -594,6 +594,7 @@ function renderMasters(box) {
   });
   box.appendChild(members);
   box.appendChild(button('＋ 部員を追加', 'ghost-btn', () => openMaster('member', null)));
+  box.appendChild(button('編集を終了', 'ghost-btn lock-here', app.lockEditor)); // スマホだけに出す
 }
 
 function pickMasterColor(color) {

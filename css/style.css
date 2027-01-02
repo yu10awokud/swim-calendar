@@ -256,8 +256,12 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
 .tabs a[aria-current] { color: var(--accent); font-weight: 700; }
 .tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-.blog-view, #lockBtn { display: none; }
-[data-view="blog"] .blog-view, [data-view="edit"] #lockBtn { display: block; }
+.blog-view, #lockBtn, #masterBtn { display: none; }
+[data-view="blog"] .blog-view { display: block; }
+/* スマホの編集画面では、あまり使わないマスタを右上に置き、「編集を終了」はマスタの一番下に置く */
+.can-edit #masterBtn { display: block; }
+.can-edit[data-sub="master"] #masterBtn { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+#editorTabs [data-sub="master"] { display: none; }
 [data-view="blog"] .layout, [data-view="blog"] #jpgBtn, [data-view="edit"] #jpgBtn { display: none; }
 
 /* ブログ画面 */
@@ -371,6 +375,7 @@ body:not([data-view="home"]) #noticeBtn { display: none; }
 .can-edit:not([data-sub="calendar"]) .month-nav { display: none; }
 .editor-view h2 { margin: 0 0 4px; font-size: 17px; }
 .editor-view .rows + .ghost-btn { margin-bottom: 22px; }
+.lock-here { display: block; margin: 10px auto 6px; }
 .sub-tabs { display: flex; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
 .sub-tabs button {
   flex: 1; padding: 9px 2px; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none;
@@ -500,6 +505,8 @@ span.row-date { font-weight: 700; }
   /* 編集者用の印の南京錠 */
   .tabs .menu-sub svg { flex: none; width: 17px; height: 17px; stroke-width: 2; color: var(--muted); }
   /* 担当実績へはメニューから移る。ほかのメニューと同じ内容のボタンも、メニューを開いている間は出さない */
+  [data-view="edit"] #lockBtn, #editorTabs [data-sub="master"] { display: block; }
+  .can-edit #masterBtn, .lock-here { display: none; }
   #recordsBtn.ghost-btn, .menu-open #editorTabs, .menu-open #backBtn { display: none; }
   /* 右上のボタンは上の帯に置く */
   .cal-toolbar #brandBtn, [data-view="home"] .cal-toolbar::before, [data-view="home"] .cal-toolbar::after { display: none; }

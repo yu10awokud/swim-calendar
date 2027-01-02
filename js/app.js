@@ -1213,6 +1213,7 @@ function bindEvents() {
     if (state.isEditor) setSub(b.dataset.menu);
   }));
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
+  document.getElementById('masterBtn').addEventListener('click', () => setSub('master'));
   document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
   // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）
   document.getElementById('backBtn').addEventListener('click', () => location.replace('#blog'));
@@ -1266,7 +1267,7 @@ function bindEvents() {
 
 initColorPresets();
 initEditor({
-  state, store, make, dateLabel, blogName, runWrite, notify, changeMonth, setSub, setColor, subTabs, toNextMonth, showView, loadPosts, reload, PRESET_COLORS,
+  state, store, make, dateLabel, blogName, runWrite, notify, lockEditor, changeMonth, setSub, setColor, subTabs, toNextMonth, showView, loadPosts, reload, PRESET_COLORS,
   cells: buildMonthCells,
   refresh: renderSub
 });
