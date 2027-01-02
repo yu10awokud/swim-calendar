@@ -1,6 +1,6 @@
 // 編集者用の「更新履歴」：ブログ担当ごとの提出日時の記録と、誤りの訂正
 import { addOptions, memberOptions } from './editor.js';
-import { countingYear, getRecords, postState, showWaiting } from './records.js';
+import { countingYear, getRecords, showWaiting } from './records.js';
 
 const COLUMNS = ['練習日', '場所', '担当者', '提出日時'];
 
@@ -19,7 +19,7 @@ export function initHistory(deps) {
   $('fixOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) close(); });
 }
 
-/** 今の1年（幹部交代から）の担当のうち、提出済みか未提出に決まったものを、新しい順に並べる */
+/** 今の1年（幹部交代から）の担当のうち、提出済みのものを、提出日時の新しい順に並べる */
 export function renderHistory() {
   const box = $('editorView');
   const { posts } = app.state;
@@ -33,8 +33,10 @@ export function renderHistory() {
   box.innerHTML = '';
   box.appendChild(app.make('h2', '', '更新履歴'));
   if (showWaiting(box, app.make, posts ? item : { error: failed }, app.reload)) return;
-  const list = item.data.entries.filter(e => ['done', 'missing'].includes(postState(e.date, posts)))
-    .sort((a, b) => b.date.localeCompare(a.date));
+  // 提出日時が分からないものは、練習日の位置に入れる
+  const key = e => posts.get(e.date) || e.date;
+  const list = item.data.entries.filter(e => posts.has(e.date))
+    .sort((a, b) => key(b).localeCompare(key(a)) || b.date.localeCompare(a.date));
   if (!list.length) {
     box.appendChild(app.make('p', 'detail-empty', '記録はまだありません。'));
     return;
@@ -54,9 +56,7 @@ function rowOf(e, posts) {
   tr.appendChild(app.make('td', 'blog-date', app.dateLabel(e.date)));
   tr.appendChild(app.make('td', 'history-place', e.place));
   tr.appendChild(app.make('td', 'blog-name', e.name));
-  const at = tr.appendChild(app.make('td'));
-  if (posts.has(e.date)) at.append(atText(posts.get(e.date)));
-  else at.appendChild(app.make('span', 'blog-state is-missing', '未提出'));
+  const at = tr.appendChild(app.make('td', '', atText(posts.get(e.date))));
   if (e.date in app.state.fixes) at.appendChild(app.make('span', 'history-mark', '訂正済み'));
   const b = app.make('button', 'ghost-btn', '訂正');
   b.type = 'button';
