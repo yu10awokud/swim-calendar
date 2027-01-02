@@ -223,7 +223,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   -webkit-tap-highlight-color: transparent;
 }
 .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-/* 押したときの動き：本のページがめくれる・屋根が跳ねる・鉛筆が線を引く */
+/* 押したときの動き（スマホのみ）：本のページがめくれる・屋根が跳ねる・鉛筆が線を引く */
 .tabs svg { overflow: visible; }
 .tabs .leaf { fill: #fff; transform-origin: 12px 12px; }
 .tabs .walls { transform-origin: 12px 19.5px; }
@@ -248,7 +248,7 @@ body { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   60% { transform: translate(8px, 0); } 72% { transform: translate(8px, -2px); }
 }
 @keyframes ink { 0% { opacity: 1; stroke-dashoffset: 8; } 60% { opacity: 1; stroke-dashoffset: 0; } 80% { opacity: 1; stroke-dashoffset: 0; } 100% { opacity: 0; stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .tabs .play * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce), (min-width: 960px) { .tabs .play * { animation: none !important; } }
 .tabs a[aria-current] { color: var(--accent); font-weight: 700; }
 .tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
@@ -446,7 +446,8 @@ span.row-date { font-weight: 700; }
   .menu-sub[data-of="blog"] { order: 3; }
   .tabs [data-tab="edit"] { order: 4; }
   .menu-sub[data-of="edit"] { order: 5; }
-  [data-view="blog"] .menu-sub[data-of="blog"], .can-edit .menu-sub[data-of="edit"] { display: block; animation: sub .2s ease-out; }
+  /* 編集者用の中身は、この端末でパスワードを入力したあとだけ出す */
+  .menu-sub[data-of="blog"], .is-editor .menu-sub[data-of="edit"] { display: block; }
   .tabs .menu-sub > * {
     display: block; width: 100%; padding: 9px 12px 9px 47px; border: none; border-radius: 9px; background: none;
     color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
@@ -466,7 +467,6 @@ span.row-date { font-weight: 700; }
   [data-view="blog"] #app, .can-edit:not([data-sub="calendar"]) #app { --w: 704px; }
   .detail { scroll-margin-bottom: 16px; }
 }
-@keyframes sub { from { opacity: 0; transform: translateY(-5px); } }
 
 /* 通信エラーの表示 */
 .error-bar {

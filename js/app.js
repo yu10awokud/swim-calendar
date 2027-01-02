@@ -545,7 +545,9 @@ function showView() {
   document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
     : canEdit() && (state.sub === 'master' || (state.sub === 'blog' && blogPage() === 'records')));
   document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
-  document.querySelectorAll('.menu-sub > *').forEach(b => b.classList.toggle('active', (b.dataset.menu || b.dataset.page) === (view === 'blog' ? blogTab : state.sub)));
+  document.body.classList.toggle('is-editor', state.isEditor);
+  document.querySelectorAll('.menu-sub > *').forEach(b => b.classList.toggle('active',
+    b.dataset.page ? view === 'blog' && b.dataset.page === blogTab : view === 'edit' && b.dataset.menu === state.sub));
   document.querySelectorAll('.tabs [data-tab]').forEach(a => {
     if (a.dataset.tab === view) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -1185,7 +1187,10 @@ function bindEvents() {
     location.hash = 'home';
     goToday();
   });
-  document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => setSub(b.dataset.menu)));
+  document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', function () {
+    location.hash = 'edit';
+    setSub(b.dataset.menu);
+  }));
   document.getElementById('lockBtn').addEventListener('click', lockEditor);
   document.getElementById('recordsBtn').addEventListener('click', () => { location.hash = 'blog/records'; });
   // 履歴を増やさずに戻す（スマホの「戻る」で、また担当実績が開かないように）
