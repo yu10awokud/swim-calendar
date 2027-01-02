@@ -80,7 +80,7 @@ export async function loadBlogRecords(from, to) {
   return {
     names: active, former,
     entries: plans.docs.map(toSchedule).filter(s => s.type === 'practice' && s.blogUser)
-      .map(s => ({ id: s.id, date: s.startDate, place: s.place, name: s.blogUser }))
+      .map(s => ({ id: s.id, rev: s._rev, date: s.startDate, place: s.place, name: s.blogUser }))
   };
 }
 
@@ -88,7 +88,7 @@ export async function loadBlogRecords(from, to) {
 async function savedPosts() {
   const res = await withTimeout(fetch(POSTS_URL, { cache: 'no-cache' }));
   if (!res.ok) throw new StoreError('posts', 'ブログの記事一覧を読み込めませんでした');
-  return (await res.json()).posts;
+  return res.json();
 }
 
 /** 今のブログの最新30件。読めなくても、GitHub の一覧だけで表示を続ける。 */
@@ -97,17 +97,42 @@ async function latestPosts() {
   try {
     const res = await fetch(LATEST_POSTS_URL, { signal: AbortSignal.timeout(LATEST_TIMEOUT_MS) });
     const { items } = await res.json();
-    return Object.fromEntries(items.filter(p => p.id && p.posted).map(p => [p.id, titleDates(p.title, p.posted)]));
+    return Object.fromEntries(items.filter(p => p.id && p.posted)
+      .map(p => [p.id, { dates: titleDates(p.title, p.posted), at: p.posted }]));
   } catch (err) {
     console.warn('最新の記事を確認できませんでした', err);
     return {};
   }
 }
 
-/** ブログに記事がある練習日の一覧。同じ記事が両方にあれば、最新のタイトルを使う。 */
+/**
+ * ブログに記事がある練習日と、手動の訂正。
+ * posted は [練習日, 投稿日時] の配列。投稿日時は '2027-01-08T21:14' の形で、時刻がまだ分からない記事は日付だけ、
+ * 何も分からなければ空。fixes は { 練習日: 訂正した提出日時（未提出にしたときは空） }。
+ */
 export async function loadPostDates() {
-  const [saved, latest] = await Promise.all([savedPosts(), latestPosts()]);
-  return Object.values({ ...saved, ...latest }).flat();
+  const [saved, latest, open] = await Promise.all([
+    savedPosts(), latestPosts(), withTimeout(fb.getDocs(fb.collection(readDb, 'public')))
+  ]);
+  const times = saved.times || {};
+  const posted = new Map();
+  new Set([...Object.keys(saved.posts), ...Object.keys(latest)]).forEach(id => {
+    // 同じ記事が両方にあれば、最新のタイトルを使う
+    const dates = latest[id] ? latest[id].dates : saved.posts[id];
+    const at = times[id] || (latest[id] ? latest[id].at : '');
+    // 同じ練習日の記事がいくつかあれば、一番早い投稿を提出とみなす
+    dates.forEach(d => { if (!posted.get(d) || (at && at < posted.get(d))) posted.set(d, at); });
+  });
+  const doc = open.docs.find(d => d.id === 'submissions');
+  return { posted: [...posted], fixes: doc ? doc.data().items : {}, rev: doc ? revOf(doc.data()) : null };
+}
+
+/** 提出日時の訂正（無ければ null）と、担当者の変更（無ければ null）を、まとめて保存する */
+export async function saveSubmission(fix, blog) {
+  const jobs = [];
+  if (fix) jobs.push({ ref: fb.doc(editDb, 'public', 'submissions'), rev: fix.rev, set: { items: fix.fixes, updatedAt: fb.serverTimestamp() } });
+  if (blog) jobs.push({ ref: scheduleRef(blog.id), rev: blog.rev, update: { blogUser: blog.blogUser, updatedAt: fb.serverTimestamp() } });
+  await guarded(jobs);
 }
 
 // ===== お知らせ =====

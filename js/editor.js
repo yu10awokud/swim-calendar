@@ -83,7 +83,7 @@ function button(text, className, onClick) {
 }
 
 /** プルダウンの中身。[値, 表示] か、見出し付きの { group, options } を並べる。 */
-function addOptions(el, options) {
+export function addOptions(el, options) {
   options.forEach(o => {
     if (o.group) {
       const g = app.make('optgroup');
@@ -372,7 +372,7 @@ function sortedMembers() {
  * 前もって決める曜日：現役プレ（回生ごと）→ 現役マネ → 引退
  * 当日に決める曜日　：引退 → 現役マネ → 現役プレ（回生ごと）
  */
-function memberOptions(value, none, { onTheDay = false, withRetired = true } = {}) {
+export function memberOptions(value, none, { onTheDay = false, withRetired = true } = {}) {
   const option = m => [m.name, m.name];
   const all = sortedMembers().filter(m => withRetired || m.status !== 'retired');
   const active = all.filter(m => m.status !== 'retired');

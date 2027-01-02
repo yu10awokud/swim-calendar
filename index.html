@@ -11,19 +11,20 @@
   <meta property="og:title" content="京府医水泳部活動予定">
   <meta property="og:description" content="ブログ・練習場所の割り当てをリアルタイムで確認">
   <!-- css か js を変更したら、このファイルの ?v= の数字をすべて1つ増やす。古い部品と新しい部品が混ざるのを防ぐ -->
-  <link rel="stylesheet" href="css/style.css?v=16">
+  <link rel="stylesheet" href="css/style.css?v=17">
   <script type="importmap">
   {
     "imports": {
-      "./js/config.js": "./js/config.js?v=16",
-      "./js/dates.js": "./js/dates.js?v=16",
-      "./js/editor.js": "./js/editor.js?v=16",
-      "./js/holidays.js": "./js/holidays.js?v=16",
-      "./js/notices.js": "./js/notices.js?v=16",
-      "./js/posts.js": "./js/posts.js?v=16",
-      "./js/records.js": "./js/records.js?v=16",
-      "./js/store.js": "./js/store.js?v=16",
-      "./js/vendor/firebase.js": "./js/vendor/firebase.js?v=16"
+      "./js/config.js": "./js/config.js?v=17",
+      "./js/dates.js": "./js/dates.js?v=17",
+      "./js/editor.js": "./js/editor.js?v=17",
+      "./js/history.js": "./js/history.js?v=17",
+      "./js/holidays.js": "./js/holidays.js?v=17",
+      "./js/notices.js": "./js/notices.js?v=17",
+      "./js/posts.js": "./js/posts.js?v=17",
+      "./js/records.js": "./js/records.js?v=17",
+      "./js/store.js": "./js/store.js?v=17",
+      "./js/vendor/firebase.js": "./js/vendor/firebase.js?v=17"
     }
   }
   </script>
@@ -46,8 +47,9 @@
       <button type="button" data-menu="calendar">個別登録<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" data-menu="pool">一括登録<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" data-menu="blog">ブログ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+      <button type="button" data-menu="notice">お知らせ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+      <button type="button" data-menu="history">更新履歴<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
       <button type="button" data-menu="master">マスタ<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
-      <button type="button" data-menu="notice">お知らせの管理<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v9.5H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
     </div>
   </nav>
 
@@ -87,8 +89,9 @@
       <button type="button" class="seg-btn" data-sub="calendar">個別登録</button>
       <button type="button" class="seg-btn" data-sub="pool">一括登録</button>
       <button type="button" class="seg-btn" data-sub="blog">ブログ</button>
-      <button type="button" class="seg-btn" data-sub="master">マスタ</button>
       <button type="button" class="seg-btn" data-sub="notice">お知らせ</button>
+      <button type="button" class="seg-btn" data-sub="history">更新履歴</button>
+      <button type="button" class="seg-btn" data-sub="master">マスタ</button>
     </div>
     <section id="editorView" class="editor-view"></section>
 
@@ -211,6 +214,26 @@
     </div>
   </div>
 
+  <div id="fixOverlay" class="modal-overlay">
+    <form id="fixForm" class="modal" novalidate>
+      <div class="modal-head">
+        <h3 id="fixTitle"></h3>
+        <button type="button" id="fixCloseBtn" class="icon-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="form">
+        <div class="field"><label for="fixName">担当者</label><select id="fixName" class="select"></select></div>
+        <div class="field"><label for="fixState">状態</label><select id="fixState" class="select"><option value="done">提出済み</option><option value="missing">未提出</option></select></div>
+        <div class="field" id="fixAtField"><label for="fixAt">提出日時</label><input type="datetime-local" id="fixAt"></div>
+      </div>
+      <p id="fixError" class="pass-error" role="alert"></p>
+      <div class="modal-footer">
+        <span class="spacer"></span>
+        <button type="button" id="fixCancelBtn" class="ghost-btn">キャンセル</button>
+        <button type="submit" class="primary-btn">登録</button>
+      </div>
+    </form>
+  </div>
+
   <div id="masterOverlay" class="modal-overlay">
     <form id="masterForm" class="modal" novalidate>
       <div class="modal-head">
@@ -292,6 +315,6 @@
 
   <div id="loading" class="loading">処理中...</div>
 
-  <script type="module" src="js/app.js?v=16"></script>
+  <script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

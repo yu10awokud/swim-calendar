@@ -27,7 +27,7 @@ export function refreshRecords(store) {
 /**
  * from年からto年までの区切りの担当の記録を返す。まだ読み込んでいなければ読み込みを始め、終わったら onReady を呼ぶ。
  * BLOG_FROM より前の担当は、数に入れない。
- * 返り値は { data: { names, former, entries: [{ id, date, name }] } }、{ error: true }、{}（読み込み中）のどれか。
+ * 返り値は { data: { names, former, entries: [{ id, rev, date, place, name }] } }、{ error: true }、{}（読み込み中）のどれか。
  * names は現役、former は引退した部員の名前（どちらも名簿の順）。
  */
 export function getRecords(store, from, to, onReady) {
@@ -72,7 +72,7 @@ export function arrowHeading(make, text, labels, onStep) {
 }
 
 /**
- * その日の担当のブログの状態。posts は記事がある日の Set。
+ * その日の担当のブログの状態。posts は記事がある日の Map。
  * 'done'（提出済み）/ 'missing'（未提出）/ 'later'（まだ提出の期限前）/ ''（判定しない・できない）
  * 期限は練習の翌日いっぱい。1/7 の担当は、1/8 の 23:59 までに記事がなければ、1/9 から未提出になる。
  */
@@ -113,7 +113,7 @@ const shown = {};
 export function resetRecordView() { Object.assign(shown, { range: 'all', person: '', status: '', order: '' }); }
 resetRecordView();
 
-/** 担当実績の表（部員 × 月）。今の1年分を表示する。posts は記事がある日の Set（null は読み込み前、false は失敗） */
+/** 担当実績の表（部員 × 月）。今の1年分を表示する。posts は記事がある日の Map（null は読み込み前、false は失敗） */
 export function renderRecords(box, { store, make, refresh, posts, loadPosts, retry }) {
   const now = new Date();
   const year = countingYear(now);

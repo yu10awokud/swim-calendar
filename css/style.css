@@ -145,7 +145,7 @@ body:not([data-view="blog"]) .cal-toolbar .ghost-btn { padding: 6px 11px; font-s
 .form { margin-top: 6px; }
 .field { margin-bottom: 12px; }
 .field > label, .two-col label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-.field input[type="text"], .field input[type="date"], .field textarea {
+.field input[type="text"], .field input[type="date"], .field input[type="datetime-local"], .field textarea {
   width: 100%; padding: 9px 10px; border: 1px solid var(--line);
   border-radius: 9px; font-size: 15px; background: #fff; color: var(--text);
   font-family: inherit;
@@ -350,6 +350,14 @@ body:not([data-view="home"]) #noticeBtn { display: none; }
 .notice-table td:nth-child(2) select { min-width: calc(4em + 20px); }
 .notice-table td:nth-child(4) select { min-width: calc(6em + 20px); }
 .notice-table .icon-btn { display: block; margin: 0 0 0 auto; }
+
+/* 更新履歴 */
+.history-table td { padding-top: 7px; padding-bottom: 7px; vertical-align: middle; }
+.history-table thead td { border-bottom-color: #a3acba; }
+.history-table :is(th, td):nth-child(4) { width: 100%; }
+.history-table .ghost-btn { padding: 5px 12px; }
+.history-mark { margin-left: 12px; color: var(--muted); font-size: 12px; }
+#fixForm .field .select { width: 100%; }
 .notice-day { position: relative; display: block; cursor: pointer; }
 .notice-day input { position: absolute; inset: -7px 0; width: 100%; height: calc(100% + 14px); margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .notice-select {
@@ -519,6 +527,7 @@ span.row-date { font-weight: 700; }
   .detail { scroll-margin-bottom: 16px; }
   .blog-list :is(th, td):nth-child(-n+2) { padding-right: 44px; }
   .notice-table :is(th, td):nth-child(-n+2) { padding-right: 26px; }
+  .history-table :is(th, td):nth-child(3) { padding-right: 44px; }
 }
 
 /* 通信エラーの表示 */
@@ -563,6 +572,13 @@ span.row-date { font-weight: 700; }
   .notice-table tbody td:nth-child(3) { padding-right: 38px; }
   .notice-table td:nth-child(5) { grid-area: 2 / 3; justify-self: end; }
   .notice-table thead td { display: none; }
+  /* 更新履歴：5文字より長い場所の名前は折り返し、「訂正済み」は日時の下に置く */
+  .history-table :is(th, td) { padding-right: 6px; }
+  .history-table :is(th, td):nth-child(4) { width: auto; }
+  .history-table .blog-name { min-width: 0; }
+  .history-table .history-place { min-width: calc(5em + 8px); white-space: normal; }
+  .history-table td:last-child { text-align: right; }
+  .history-mark { display: block; margin: 2px 0 0; }
   .notice-day { font-size: 14px; }
   /* ボタンは小さく見せるが、指で押せる範囲は広くとる */
   .month-nav .nav-btn, .cal-toolbar .ghost-btn { position: relative; }
@@ -589,7 +605,7 @@ span.row-date { font-weight: 700; }
   .day.multi .cell-body { padding: calc(4 * var(--u)); }
   .two-col { flex-direction: column; }
   /* 16px未満だと、iPhoneで入力時に画面が拡大されてしまう */
-  .field input[type="text"], .field input[type="date"], .field textarea { font-size: 16px; }
+  .field input[type="text"], .field input[type="date"], .field input[type="datetime-local"], .field textarea { font-size: 16px; }
 }
 
 @media print {
@@ -606,4 +622,8 @@ span.row-date { font-weight: 700; }
 }
 
 /* 幅の狭いスマホの、お知らせの管理 */
-@media (max-width: 359px) { .notice-table tr { gap: 0 8px; font-size: 14px; } }
+@media (max-width: 359px) {
+  .notice-table tr { gap: 0 8px; font-size: 14px; }
+  .history-table { font-size: 13px; }
+  .history-table .ghost-btn { padding: 5px 8px; font-size: 12px; }
+}

@@ -3,6 +3,7 @@ import { HOLIDAYS } from './holidays.js';
 import * as store from './store.js';
 import { BLOG_URL, BLOG_WRITE_URL } from './config.js';
 import { initEditor, loadMasters, mastersLoaded, renderEditor, fillPoolSelect, blogPage, isOff } from './editor.js';
+import { initHistory, renderHistory } from './history.js';
 import { initNotices, loadNotices, renderNoticeAdmin } from './notices.js';
 import { arrowHeading, clearRecords, countingYear, getRecords, postState, refreshRecords, renderRecords, resetRecordView } from './records.js';
 
@@ -19,9 +20,12 @@ const state = {
   later: [],             // 今月の活動予定が残っていないときだけ読み込む、来月の予定
   holidays: HOLIDAYS,
   view: 'home',          // 'home' / 'blog' / 'edit'
-  sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'master' / 'notice'
+  sub: 'calendar',       // 編集者用の中の画面：'calendar' / 'pool' / 'blog' / 'notice' / 'history' / 'master'
   blogTab: 'list',       // ブログ画面の中の画面：'list'（担当一覧）/ 'records'（担当実績）
-  posts: null,           // ブログに記事がある練習日。読み込む前は null、読み込めなかったら false
+  posts: null,           // ブログに記事がある練習日 → 提出日時（手動の訂正を反映したもの）。読み込む前は null、読み込めなかったら false
+  autoPosts: new Map(),  // 訂正を反映する前の、ブログから読み取った結果
+  fixes: {},             // 手動の訂正。練習日 → 提出日時（未提出にしたときは空）
+  fixRev: null,
   selected: '',          // 押して選んだ日。選んでいなければ空で、次の活動予定を表示する
   isEditor: false,       // この端末でパスワードを入力済みか
   editing: null,
@@ -510,7 +514,10 @@ async function loadPosts(quiet) {
   if (postsLoading) return;
   postsLoading = true;
   try {
-    state.posts = new Set(await store.loadPostDates());
+    const { posted, fixes, rev } = await store.loadPostDates();
+    const posts = new Map(posted);
+    Object.entries(fixes).forEach(([date, at]) => { if (at) posts.set(date, at); else posts.delete(date); });
+    Object.assign(state, { posts, autoPosts: new Map(posted), fixes, fixRev: rev });
   } catch (err) {
     console.error(err);
     if (!quiet) state.posts = false;
@@ -553,7 +560,7 @@ function showView() {
   document.body.classList.toggle('can-edit', canEdit());
   // 月に関係しない画面では、月の表示と切り替えボタンを隠す
   document.body.classList.toggle('no-month', view === 'blog' ? state.blogTab === 'records'
-    : canEdit() && (['master', 'notice'].includes(state.sub) || (state.sub === 'blog' && blogPage() === 'records')));
+    : canEdit() && (['master', 'notice', 'history'].includes(state.sub) || (state.sub === 'blog' && blogPage() === 'records')));
   document.querySelectorAll('#editorTabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === state.sub));
   document.querySelectorAll('.menu-sub > *').forEach(b => b.classList.toggle('active',
     b.dataset.page ? view === 'blog' && b.dataset.page === blogTab : canEdit() && b.dataset.menu === state.sub));
@@ -574,6 +581,7 @@ function showView() {
 /** 編集者用の中の画面を表示する */
 function renderSub() {
   if (state.sub === 'notice') renderNoticeAdmin();
+  else if (state.sub === 'history' && mastersLoaded()) renderHistory();
   else renderEditor(state.sub);
 }
 
@@ -1288,6 +1296,7 @@ initEditor({
   refresh: renderSub
 });
 initNotices({ store, make, dateLabel, runWrite, notify });
+initHistory({ state, store, make, dateLabel, runWrite, notify, showView, loadPosts, reload });
 bindEvents();
 goToday();
 loadNotices();

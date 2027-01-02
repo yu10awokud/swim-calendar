@@ -100,6 +100,13 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    // ブログの提出日時の訂正。練習日ごとに、全件を1つの文書にまとめている
+    function validSubmissions(d) {
+      return d.keys().hasOnly(['items', 'updatedAt'])
+        && d.items is map && d.items.size() <= 1000
+        && d.updatedAt == request.time;
+    }
+
     match /pools/{id} {
       allow read, delete: if isEditor();
       allow create, update: if isEditor() && validPool(request.resource.data);
@@ -119,7 +126,8 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isEditor()
         && ((id == 'roster' && validRoster(request.resource.data))
-          || (id == 'notices' && validNotices(request.resource.data)));
+          || (id == 'notices' && validNotices(request.resource.data))
+          || (id == 'submissions' && validSubmissions(request.resource.data)));
     }
 
     // 以前の「毎週の予定」の控え。追加だけでき、変更・削除はできない
